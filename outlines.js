@@ -1,5 +1,7 @@
 // Only public catalog IDs may reach the glyph service. Never pass an editor
 // value, personal annotation, uploaded image or custom entry to this module.
+import {artwork} from './archive/load.js'
+import {sourceOutline} from './stroke-layout.js?v=7'
 import {originalOutlines} from './data/glyphwiki.js'
 import {loadTiles} from './tiles/load.js'
 import {loadExtraTiles} from './tiles/extra/load.js'
@@ -158,9 +160,19 @@ async function locate(key){
   schedule()
 }
 export function outlineSource(row){
-  return originalOutlines.has(outlineKey(row))?'GlyphWiki vector':'zi.tools vector'
+  return row.form||originalOutlines.has(outlineKey(row))?'GlyphWiki vector':'zi.tools vector'
+}
+const originalCache=new Map()
+function originalArt(id){
+  if(!originalCache.has(id)){
+    if(originalCache.size>=512)originalCache.delete(originalCache.keys().next().value)
+    const data=artwork(id).then(sourceOutline).catch(()=>{originalCache.delete(id);return null})
+    originalCache.set(id,data)
+  }
+  return originalCache.get(id)
 }
 export function getOutline(row){
+  if(row?.form&&row.art!=null)return originalArt(row.art)
   const key=outlineKey(row)
   if(!key)return Promise.resolve(null)
   if(originalOutlines.has(key))return Promise.resolve(decodeOutline(originalOutlines.get(key)))

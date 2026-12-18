@@ -45,7 +45,7 @@ test('assigned Han blocks, private-use coverage and gaps match the source tables
       assert.ok(radicals[row.radical - 1])
     }
   }
-  assert.deepEqual(counts, [20992,6592,42720,4160,223,5774,7473,4939,4192,622,4298,472,542,4736,0,0,0])
+  assert.deepEqual(counts, [20992,6592,42720,4160,223,5774,7473,4939,4192,622,4298,472,542,4736,0,0,0,0,0])
   assert.equal(rows.filter(r => !r.strokes).length, 285)
   assert.equal(rows.filter(r => r.ids).length, 107137)
   assert.deepEqual(rows.filter(r => r.drawFromIDS && r.ids).map(r => hex(r.char)).sort(),

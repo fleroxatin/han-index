@@ -1,7 +1,8 @@
+import {loadArchive,attachArchive} from './archive/load.js'
 import {getResource} from './data/fetch.js'
 import {loadForms,expandForms} from './data/forms.js?v=2'
 import {loadData} from './data/load.js?v=2'
-import {customRow,toRecord} from './catalog.js?v=6'
+import {customRow,toRecord} from './catalog.js?v=7'
 
 const version='unihan-18.0-pua-1.473-zi-1'
 const storeName='ideographs'
@@ -43,6 +44,7 @@ async function shared(){
 }
 export async function loadIndex(){
   let offline=false
+  const archive=loadArchive().catch(()=>null)
   const variants=getResource(new URL('./data/near-variants.json',import.meta.url)).then(r=>r.json())
   const common=shared().catch(()=>{offline=true;return []})
   let entries=[]
@@ -60,7 +62,11 @@ export async function loadIndex(){
     row.owned=true
     return row
   })
-  return {aliases:await variants,annotations:entries.filter(x=>x.refKey),source:forms.source,rows:base.concat(expandForms(base,forms),published,local), writable:!!db, offline}
+  const tables=await archive
+  const rows=base.concat(expandForms(base,forms))
+  if(tables)attachArchive(rows,tables)
+  return {aliases:await variants,annotations:entries.filter(x=>x.refKey),source:forms.source,archive:tables?.counts,
+    rows:rows.concat(published,local),writable:!!db,offline}
 }
 export function saveInformation(refKey,personal,previous=[]){
   return write(store=>{

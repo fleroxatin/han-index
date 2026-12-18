@@ -9,11 +9,13 @@ export const blocks = [
   [0x2ceb0,0x2ebef,'Extension F'], [0x30000,0x3134f,'Extension G'], [0x31350,0x323af,'Extension H'],
   [0x2ebf0,0x2ee5f,'Extension I'], [0x323b0,0x3347f,'Extension J'],
   [0xf900,0xfaff,'Compatibility'], [0x2f800,0x2fa1f,'Compatibility supplement'],
-  [0xe080,0xf8df,'BabelStone private use'], [0,0,'Custom'], [0,0,'zi.tools forms'], [0,0,'IVD variants']
+  [0xe080,0xf8df,'BabelStone private use'], [0,0,'Custom'], [0,0,'zi.tools forms'], [0,0,'IVD variants'],
+  [0,0,'Additional forms'], [0,0,'Unencoded & source forms']
 ]
 export function blockOf(cp) {return blocks.findIndex(([a,b])=>cp>=a && cp<=b)}
 export function hex(char){return 'U+'+char.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')}
 export function label(row){
+  if(row.form)return row.form
   if(row.zi)return row.zi
   if(row.glyph)return hex(row.char).slice(2)+'·'+(Array.from(row.char)[1].codePointAt(0)-0xe0100+17)
   return row.char ? hex(row.char) : 'H-'+row.id.slice(0,6).toUpperCase()}
@@ -96,6 +98,7 @@ export class Catalog {
     this.structures=new Map()
     this.related=new Map()
     this.rawForms=new Map()
+    this.references=new Map()
     this.all=[]
     for(const row of rows)if(!row.glyph||!this.aliases.has(row.char))this.add(row,true)
     for(const row of rows){
@@ -115,7 +118,17 @@ export class Catalog {
     return this.map.get(this.aliases.get(key)||key)
   }
   add(row, initial=false){
-    row.key=row.zi||row.char||row.id
+    row.key=row.zi||row.form||row.char||row.id
+    if(row.refs)for(const {ref,ids} of row.refs){
+      if(ids&&!this.rawForms.has(ids))this.rawForms.set(ids,row)
+      const code=ref.toUpperCase()
+      const existing=this.references.get(code)
+      if(!existing)this.references.set(code,row)
+      else if(existing!==row){
+        if(Array.isArray(existing)){if(!existing.includes(row))existing.push(row)}
+        else this.references.set(code,[existing,row])
+      }
+    }
     if(row.zi){
       if(row.raw!==row.ids)this.rawForms.set(row.raw,row)
       // GZ-mbaj.0.3 is linked to the Zhuang dictionary entry GZ-mbaj.0.0.
@@ -135,7 +148,7 @@ export class Catalog {
       this.related.get(c).push(row)
     }
     row.cp=row.char?row.char.codePointAt(0):0x110000
-    row.block=row.zi?15:row.glyph?16:blockOf(row.char?row.cp:0)
+    row.block=row.zi?15:row.form?17:row.glyph?16:blockOf(row.char?row.cp:0)
     if(this.map.has(row.key))this.remove(row)
     this.map.set(row.key,row)
     if(initial) this.all.push(row)
@@ -184,6 +197,9 @@ export class Catalog {
     if(this.lookup(q))return [this.lookup(q)]
     if(this.map.has(q.toUpperCase()))return [this.map.get(q.toUpperCase())]
     if(this.rawForms.has(q))return [this.rawForms.get(q)]
+    const ref=this.references.get(q.toUpperCase())
+    if(ref)return Array.isArray(ref)?ref:[ref]
+    if(/^f-[0-9a-f]*$/i.test(q))return this.all.filter(r=>r.form?.startsWith(q.toUpperCase()))
     const scalarPair=q.match(/^U\+([0-9a-f]{4,5})\s+U\+(E01[0-9a-f]{2})$/i)
     if(scalarPair){
       const c=String.fromCodePoint(parseInt(scalarPair[1],16),parseInt(scalarPair[2],16))
@@ -231,8 +247,10 @@ export class Catalog {
     if(tab==='mine')rows=rows.filter(r=>r.personal || (r.id && (!r.published || r.owned)))
     if(tab==='saved')rows=rows.filter(r=>marks.has(r.key))
     if(String(block).startsWith('group:'))rows=rows.filter(r=>r.group&&groupKey(r.group)===block)
+    else if(block==='18')rows=rows.filter(r=>r.zi||r.form||r.block===13)
     else if(block!=='')rows=rows.filter(r=>r.block===+block)
-    if(source)rows=source==='lookup'?rows.filter(r=>!r.sources):rows.filter(r=>r.sources?.split('|').some(ref=>ref.startsWith(source+'-')))
+    if(source&&(block==='17'||block==='18'))rows=rows.filter(r=>r.refs?.some(ref=>ref.source===source))
+    else if(source)rows=source==='lookup'?rows.filter(r=>!r.sources):rows.filter(r=>r.sources?.split('|').some(ref=>ref.startsWith(source+'-')))
     if(strokes!=='')rows=rows.filter(r=>r.strokes===+strokes)
     if(radical!=='')rows=rows.filter(r=>r.radical===+radical)
     return sort==='strokes'&&rows===this.all ? rows : rows.slice().sort(sorts[sort])

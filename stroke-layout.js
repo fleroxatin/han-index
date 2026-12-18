@@ -197,3 +197,19 @@ export function prepareStrokes(glyphs){
   if(!supportedGlyphs.length||supportedGlyphs.length>36)return
   return draw(supportedGlyphs).catch(()=>{})
 }
+// A source drawing is already laid out in KAGE coordinates. Render its
+// original strokes together without applying the composition heuristics.
+export async function sourceOutline(data){
+  if(!data)return null
+  const [polygons]=await renderParts([data])||[]
+  if(!polygons?.length)return null
+  let extent=100
+  const paths=[]
+  for(const polygon of polygons){
+    if(polygon.length<3)continue
+    for(const [x,y] of polygon)extent=Math.max(extent,Math.abs(x-100)+2,Math.abs(y-100)+2)
+    paths.push('M'+polygon.map(([x,y])=>x+' '+y).join('L')+'Z')
+  }
+  if(!paths.length||!Number.isFinite(extent))return null
+  return {paths,extent}
+}

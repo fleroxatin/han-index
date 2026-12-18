@@ -1,4 +1,5 @@
-import {label,blocks,radicals,hex} from './catalog.js?v=6'
+import {collectionNames,referenceUrl} from './archive/load.js'
+import {label,blocks,radicals,hex} from './catalog.js?v=7'
 import {operators,parseIDS,serializeIDS,renderIDS} from './ids.js'
 import {loadReadings,loadVariants} from './data/load.js?v=2'
 import {loadDictionary} from './data/dictionary.js'
@@ -62,10 +63,10 @@ export function recordView(context){
     container.append(group)
   }
   const facts=el('div','facts')
-  field(facts,'Strokes',row.strokes?String(row.strokes)+(row.zi||row.block===13?' (est.)':''):'Unknown')
+  field(facts,'Strokes',row.strokes?String(row.strokes)+(row.zi||row.form||row.block===13?' (est.)':''):'Unknown')
   if(row.radical)field(facts,'Radical',radicals[row.radical-1]+' · '+row.radical)
   if(row.group)field(facts,'Group',button(row.group,()=>openGroup(row.group),'','link custom-block'))
-  else field(facts,'Collection',blocks[row.block][2])
+  else field(facts,'Collection',row.form?collectionNames[row.refs[0].source]||row.refs[0].source:blocks[row.block][2])
   left.append(facts)
   const edit=button(row.id&&!row.published?'Edit ideograph':row.personal?'Edit information':'Add information',()=>editInfo(row),'PenLine')
   edit.disabled=!writable
@@ -128,6 +129,14 @@ export function recordView(context){
     }
     chart.append(branch)
     structure.append(chart)
+  }
+  if(row.form){
+    const ref=row.refs[0]
+    const caption=el('p','source-caption')
+    caption.append(anchor(ref.ref+' ↗',referenceUrl(ref)),button('Copy reference',()=>copy(ref.ref),'Copy','link'))
+    structure.append(caption)
+    structure.append(el('p','note',row.art==null?'Preview based on a published structure. The original drawing may differ.':'Original GlyphWiki drawing.'))
+    structure.append(el('p','note',row.refs.some(r=>r.kind==='variant')?'A source lists this as a variant.':'A separate Unicode assignment has not been verified.'))
   }
   if(sequence){
     const list=el('div','ribbon sequences')
@@ -269,6 +278,23 @@ export function recordView(context){
   field(refs,'Rendering',source)
   mainGlyph.addEventListener('glyphsource',updateSource)
   updateSource()
+  if(row.refs){
+    const line=el('div','record-refs')
+    for(const item of row.refs){
+      const source=collectionNames[item.source]||item.source
+      const refLink=anchor(source+' · '+item.ref+' ↗',referenceUrl(item))
+      if(item.ids)refLink.append(' · '+item.ids)
+      line.append(refLink)
+    }
+    field(refs,row.form?'Source records':'Matching structures',line)
+    if(!row.form)field(refs,'Note','Matching structures can describe different written forms.')
+    if(!row.form&&row.art!=null){
+      const drawing=glyph({form:'GlyphWiki',art:row.art,raw:row.ids})
+      drawing.classList.add('reference-art')
+      field(refs,'GlyphWiki drawing',drawing)
+    }
+    field(refs,'Attribution',anchor('Sources and licenses ↗','https://github.com/fleroxatin/han-index/blob/main/docs/archive.md'))
+  }
   if(row.aliases){
     const aliases=el('details','aliases')
     aliases.append(el('summary','',row.aliases.length===1?'1 matching variant':row.aliases.length+' matching variants'))
@@ -293,6 +319,9 @@ export function recordView(context){
   }else if(row.char)field(refs,'Code point',hex(row.char))
   if(row.block===13)field(refs,'Source',anchor('BabelStone Han PUA 1.473','https://www.babelstone.co.uk/Fonts/PUA.html#U_'+row.cp.toString(16).toUpperCase()))
   if(row.id)field(refs,'Storage',row.published?'Shared index':'This browser')
+  if(row.form){
+    refs.append(button('Copy link',()=>copy(location.origin+location.pathname+'?q='+encodeURIComponent(label(row))),'Copy','link'))
+  }
   if(row.char||row.zi){
     const relatedLinks=el('div','inline-tools')
     relatedLinks.append(anchor('zi.tools ↗','https://zi.tools/zi/'+encodeURIComponent(row.char||row.raw)),

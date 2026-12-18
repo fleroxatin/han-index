@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "tables": [
+    "glyphwiki",
+    "atlas",
+    "cbeta",
+    "chise",
+    "regional",
+    "hdic",
+    "nom",
+    "withdrawn"
+  ],
+  "additional": 59983,
+  "art": 57079,
+  "drawings": 41187,
+  "references": 117586,
+  "named": 28329,
+  "sources": {
+    "GW": {
+      "references": 28741,
+      "matches": 28467,
+      "additional": 12849
+    },
+    "GCDP": {
+      "references": 201,
+      "matches": 201,
+      "additional": 201
+    },
+    "EBAG": {
+      "references": 18578,
+      "matches": 18578,
+      "additional": 18578
+    },
+    "SATG": {
+      "references": 6317,
+      "matches": 6317,
+      "additional": 6317
+    },
+    "SAWN": {
+      "references": 883,
+      "matches": 883,
+      "additional": 883
+    },
+    "ZIHAI": {
+      "references": 2359,
+      "matches": 2359,
+      "additional": 2359
+    },
+    "RCC": {
+      "references": 7196,
+      "matches": 7196,
+      "additional": 4467
+    },
+    "CBETA": {
+      "references": 11149,
+      "matches": 11056,
+      "additional": 5867
+    },
+    "CHZ": {
+      "references": 24660,
+      "matches": 24619,
+      "additional": 877
+    },
+    "CCB": {
+      "references": 302,
+      "matches": 301,
+      "additional": 114
+    },
+    "HD": {
+      "references": 4692,
+      "matches": 4593,
+      "additional": 2724
+    },
+    "WASEI": {
+      "references": 1183,
+      "matches": 1182,
+      "additional": 415
+    },
+    "CDP": {
+      "references": 179,
+      "matches": 179,
+      "additional": 49
+    },
+    "DKW": {
+      "references": 3,
+      "matches": 3,
+      "additional": 0
+    },
+    "SAWD": {
+      "references": 2411,
+      "matches": 2334,
+      "additional": 387
+    },
+    "TWEDU": {
+      "references": 3,
+      "matches": 3,
+      "additional": 0
+    },
+    "HDIC": {
+      "references": 7461,
+      "matches": 7196,
+      "additional": 5509
+    },
+    "NOM": {
+      "references": 1235,
+      "matches": 1235,
+      "additional": 203
+    },
+    "WITHDRAWN": {
+      "references": 33,
+      "matches": 33,
+      "additional": 24
+    }
+  }
+}

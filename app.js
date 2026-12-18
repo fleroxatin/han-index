@@ -1,9 +1,10 @@
-import {getTile,getOutline,outlineKey,outlineSvg,outlineCanvas,fontCanvas,outlineSource} from './outlines.js?v=5'
+import {collectionNames} from './archive/load.js'
+import {getTile,getOutline,outlineKey,outlineSvg,outlineCanvas,fontCanvas,outlineSource} from './outlines.js?v=7'
 import {normalizeZi} from './zi-notation.js'
 import {toneMarks} from './pinyin.js'
-import {recordView} from './record.js?v=6'
-import {loadIndex,save,remove,saveInformation} from './database.js?v=6'
-import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex,groupKey} from './catalog.js?v=6'
+import {recordView} from './record.js?v=7'
+import {loadIndex,save,remove,saveInformation} from './database.js?v=7'
+import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex,groupKey} from './catalog.js?v=7'
 import {setGlyphStyle,operators,parseIDS,serializeIDS,resolveIDS,renderIDS,renderIDSCanvas,leaves,setDecomposer} from './ids.js'
 import {layoutIcon} from './layout-icons.js'
 
@@ -99,7 +100,7 @@ const state={
   query:'',tab:'all',source:'',marks:new Set(preference('marks',[])),block:'',strokes:'',radical:'',sort:'strokes',
   view:preference('view','grid'),page:1
 }
-let extraSources,preferred
+let extraSources,preferred,archiveCounts
 let catalog,results=[],writable=false,tree,match=[],selection,queryTimer
 const hanStyles={Song:'HanSong, HanIVS, HanFallback, serif',Mincho:'HanIVS, HanFallback, serif'}
 const letterStyles={STIX:'StixLetters, "Times New Roman", serif',Noto:'NotoLetters, "Times New Roman", serif',Times:'"Times New Roman", Times, serif'}
@@ -159,13 +160,19 @@ function glyph(row){
     img.src=row.image;img.alt=row.ids||'Uploaded glyph'
     node.append(img)
     describe(node,'Uploaded image')
-  }else if(row.id){
-    node.addEventListener('strokesready',()=>describe(node,'KAGE vector'),{once:true})
-    node.append(renderIDS(parseIDS(row.ids)))
-    describe(node,'Custom composition')
+  }else if(row.id||row.form&&row.art==null){
+    const source=row.form?'Estimated from the source IDS':'Custom composition'
+    node.addEventListener('strokesready',()=>describe(node,row.form?'KAGE preview from source IDS':'KAGE vector'),{once:true})
+    try{
+      node.append(renderIDS(parseIDS(row.ids)))
+      describe(node,source)
+    }catch{
+      node.append(el('span','glyph-status','—'))
+      describe(node,'Description only')
+    }
   }else{
     const fallback=row.char&&!row.drawFromIDS
-    const pending=!!outlineKey(row)
+    const pending=row.art!=null||!!outlineKey(row)
     if(fallback){
       node.textContent=row.glyph||row.char
       describe(node,row.glyph?'Registered variant outline':'Bundled font')
@@ -206,7 +213,7 @@ function glyph(row){
 async function png(row=null){
   try{
     let image=row?.image
-    if(!image&&(!row||row.id)){
+    if(!image&&(!row||row.id||row.form&&row.art==null)){
       image=(await renderIDSCanvas(row?parseIDS(row.ids):tree,{colors:row?[]:colors()})).toDataURL()
     }else if(!image){
       const outline=await getOutline(row)
@@ -287,8 +294,15 @@ function refresh(first=true){
   $('kbd').hidden=!!state.query
   $$('.toggle button').forEach(b=>b.ariaPressed=String(b.dataset.view===state.view))
   $('#setSelect').hidden=state.block!=='15'
-  if(state.block!=='15')state.source=''
+  const showArchive=state.block==='17'||state.block==='18'
+  $('#archiveSelect').hidden=!showArchive
+  if(showArchive)for(const option of $('#archiveSelect').options){
+    option.hidden=state.block==='17'&&archiveCounts?.sources[option.value]?.additional===0
+    if(option.hidden&&state.source===option.value)state.source=''
+  }
+  if(!showArchive&&state.block!=='15')state.source=''
   $('#setSelect').value=state.source
+  $('#archiveSelect').value=state.source
   if(!catalog)return
   results=catalog.filter(state)
   $('#count').textContent=fmt(results.length)
@@ -310,7 +324,7 @@ function page(number,scroll=true){
     cell.setAttribute('aria-label',[row.char||row.ids,cell.title].join(' '))
     cell.append(glyph(row),el('span','code',label(row)))
     if(state.view==='list'){
-      cell.append(el('span','desc',[row.reading,row.definition||row.raw||row.sources||row.ids].filter(Boolean).join(' · ')||'—'),
+      cell.append(el('span','desc',[row.reading,row.definition||row.raw||row.sources||row.refs?.[0].ref||row.ids].filter(Boolean).join(' · ')||'—'),
         el('span','small strokecol',strokeText(row.strokes)),el('span','small desc blockname',row.group||blocks[row.block][2]))
     }
     if(state.marks.has(row.key))cell.append(icon('Bookmark'))
@@ -346,10 +360,10 @@ $$('[data-view]').forEach(b=>b.onclick=()=>{
   remember('view',state.view)
   refresh(false)
 })
-for(const i of [15,16,13,14,0,1,2,3,4,5,6,7,8,9,10,11,12])$('#block').add(new Option(blocks[i][2],i))
-$('#setSelect').onchange=e=>{state.source=e.target.value;refresh()}
+for(const i of [18,17,15,16,13,14,0,1,2,3,4,5,6,7,8,9,10,11,12])$('#block').add(new Option(blocks[i][2],i))
+$('#archiveSelect').onchange=$('#setSelect').onchange=e=>{state.source=e.target.value;refresh()}
 for(const id of ['block','strokes','sort']){
-  $('#'+id).onchange=e=>{state[id]=e.target.value;refresh()}
+  $('#'+id).onchange=e=>{if(id==='block')state.source='';state[id]=e.target.value;refresh()}
 }
 const customBlocks=el('optgroup')
 customBlocks.label='Custom blocks'
@@ -748,6 +762,7 @@ $('#help').onclick=()=>{
   const dlg=show('Using Han Index')
   dlg.append(section('Search','Enter 明, U+660E, ming, bright, or LR日月. Search for 日月 to find shapes with both components. A plus sign before a single component, as in +木, finds characters containing it. Press / to start searching.'),
     section('Browse','The default order uses total strokes, then Kangxi radical, with the original Unified Ideographs block first within each tie. Filter by block, stroke count or radical. Use the page number to jump or the arrow keys to turn pages.'),
+    section('Additional forms','Choose Additional forms in All blocks, then choose a source collection. Search a reference such as ebag_s001-002, R+0002 or CB00021. Unencoded & source forms combines these collections with zi.tools forms and BabelStone private-use entries. A reference can describe a variant of an encoded character.'),
     section('Variants and unencoded forms','In All blocks, select zi.tools forms to filter by source set. Search a record number such as WS2024-00003, or an original structure. Select IVD variants to see registered forms. A code like 990A·22 means U+990A with variation selector 22. Duplicate shapes share a single entry. Search for 4E00-17 to find 一. Open a base character such as 養 to compare its other forms.'),
     section('Compose','Put each layout before its parts. LR日月 places 日 left of 月. UD木LR木木 nests two layouts. Try RD广LRKO for letters inside 广. Select text and choose a layout to wrap it. Use a backslash before a letter to keep a two-letter code literal.'),
     section('Reuse a glyph','Open any entry to copy its character, save a PNG, bookmark it or insert it into the composer. Shift-click a tile to insert it immediately. The palette changes the colors of custom compositions. Exact matches show the original glyph.'),
@@ -762,7 +777,8 @@ $('#sources').onclick=()=>{
   dlg.append(section('Unicode 18.0','102,999 unified and compatibility ideographs, including Extensions A–J. Readings, English definitions, radicals and stroke counts come from Unihan. Some fields are unavailable for rare characters.'),
     section('Private-use forms','4,736 additional entries from BabelStone Han PUA 1.473, excluding forms marked as encoded in Extension J. The six forms missing from the font have separate vector outlines, including a GlyphWiki outline for U+E87C.'),
     section('Outlines and structures','Noto Serif SC, Jigmo and GlyphWiki supply the encoded glyphs. Structural search uses data from Yi Bai and BabelStone. The index includes 130,221 zi.tools structures. Of 29,642 registered variation sequences, 9,795 have separate entries and 19,847 share an entry with a matching shape. It covers the imported snapshots. The live zi.tools database can contain additional forms.'))
-  for(const [name,file] of [['Catalog sources and licenses','data'],['English meanings · CC-CEDICT via MDBG · CC BY-SA 4.0','dictionary'],['Font sources and licenses','fonts'],['Composition rules','ids'],['GlyphWiki strokes and KAGE','strokes'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles'],['Additional source images','extra-tiles'],['Matching variants','near-variants']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
+  if(archiveCounts)dlg.append(section('Additional forms',fmt(archiveCounts.additional)+' new records from '+fmt(archiveCounts.references)+' source references. '+fmt(archiveCounts.drawings)+' have original GlyphWiki drawings. Other previews use published structures. Forms include historical variants and proposals. Unicode status is unverified.'))
+  for(const [name,file] of [['Additional forms and licenses','archive'],['Catalog sources and licenses','data'],['English meanings · CC-CEDICT via MDBG · CC BY-SA 4.0','dictionary'],['Font sources and licenses','fonts'],['Composition rules','ids'],['GlyphWiki strokes and KAGE','strokes'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles'],['Additional source images','extra-tiles'],['Matching variants','near-variants']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
   dlg.append(anchor('KAGE engine 0.7.0 · GPL v3 ↗','./kage/COPYING.txt'),anchor('KAGE engine source (ZIP)','./kage/source-0.7.0.zip'),anchor('Lucide icons ↗',repo+'/blob/main/docs/LICENSE-Lucide.txt'))
 }
 document.addEventListener('keydown',e=>{
@@ -790,6 +806,11 @@ async function start(){
     const data=await loadIndex()
     writable=data.writable
     extraSources=data.source
+    archiveCounts=data.archive
+    for(const code of Object.keys(archiveCounts?.sources||{})){
+      $('#archiveSelect').add(new Option(collectionNames[code]||code,code))
+    }
+    if(!archiveCounts)toast('Additional forms could not load. Refresh to try again.')
     for(const [key,description] of Object.entries(extraSources.sourceNames)){
       const name=key.toUpperCase()
       $('#setSelect').add(new Option(name+' · '+description,name))
@@ -810,6 +831,7 @@ async function start(){
       return row?.ids?[row.ids,...row.alternatives]:[]
     },c=>!!catalog.map.get(c)?.drawFromIDS)
     if(params.has('block')&&blocks[Number(params.get('block'))])state.block=params.get('block')
+    if(['17','18'].includes(state.block)&&Object.hasOwn(archiveCounts?.sources||{},params.get('source')))state.source=params.get('source')
     if(params.has('q'))state.query=search.value=params.get('q')
     updateStrokes()
     refresh()

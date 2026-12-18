@@ -423,3 +423,10 @@ dialog.wide{width:min(1120px,95vw);max-height:92dvh}
 .aliases>summary{cursor:pointer}
 .aliases p{margin:.45em 0}
 .profile .custom-block{white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;text-align:right}
+#archiveSelect{cursor:pointer;max-width:55%;margin-right:auto;padding:4px 8px;text-overflow:ellipsis}
+.reference-art{font-size:82px}
+.source-caption,.record-refs{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;overflow-wrap:anywhere}
+.record-refs{align-items:flex-start;flex-direction:column}
+.source-caption{margin:0 0 8px}
+.source-caption+.note,.source-caption+.note+.note{margin:4px 0 10px}
+@media(max-width:480px){#archiveSelect{order:1;max-width:100%;width:100%}}
