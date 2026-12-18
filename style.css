@@ -413,3 +413,5 @@ dialog.wide{width:min(1120px,95vw);max-height:92dvh}
 .outline{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 6px;gap:0}
 .outline button{justify-content:center;line-height:1.2;padding:6px 1px;font-size:12px}
 }
+.equivalent{margin-bottom:13px;display:flex;align-items:center;gap:4px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.equivalent button{font-family:var(--han);font-size:21px;height:30px;padding:0 5px}

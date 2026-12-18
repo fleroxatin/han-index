@@ -1,3 +1,4 @@
+import {decisions} from './data/irg.js'
 import {readingKey} from './pinyin.js'
 import {parseIDS, serializeIDS, resolveIDS, operators} from './ids.js'
 
@@ -98,6 +99,11 @@ export class Catalog {
     row.key=row.zi||row.char||row.id
     if(row.zi){
       if(row.raw!==row.ids)this.rawForms.set(row.raw,row)
+      const unified=decisions[row.zi]
+      if(unified){
+        row.unified=unified
+        if(!row.related.includes(unified.char))row.related+=unified.char
+      }
     }
     if(row.related)for(const c of row.related){
       if(!this.related.has(c))this.related.set(c,[])

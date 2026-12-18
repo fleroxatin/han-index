@@ -39,7 +39,7 @@ export function recordView(context){
   dlg.append(left,middle,links)
   const mainGlyph=glyph(row)
   mainGlyph.classList.add('detailGlyph')
-  const base=row.glyph?catalog.map.get(row.related):row
+  const base=(row.glyph?catalog.map.get(row.related):row.unified?catalog.map.get(row.unified.char):null)||row
   const roman=el('div','roman',row.personal?.pinyin||base.reading)
   const text=row.char||row.raw||row.ids||label(row)
   const actions=el('div','profile-actions')
@@ -124,7 +124,7 @@ export function recordView(context){
   }
   if(sequence){
     const list=el('div','ribbon sequences')
-    for(const current of [sequence,...(base.alternatives||[])]){
+    for(const current of [sequence,...(row.alternatives||[])]){
       const b=button(current,()=>useExpression(current))
       b.title='Open in composer'
       list.append(b)
@@ -142,6 +142,12 @@ export function recordView(context){
   }
   const meaning=panels.Meaning.body,readings=panels.Readings.body,related=panels['Related forms'].body
   const notes=panels.Notes.body,refs=panels.References.body
+  if(row.unified&&base!==row){
+    const match=el('div','equivalent')
+    match.append('Readings and meanings follow ',button(base.char,()=>details(base)),' ('+label(base)+').')
+    panels.Meaning.box.insertBefore(match,meaning)
+    field(refs,'IRG decision',anchor('WS2021-'+row.unified.ws+' · meeting '+row.unified.meeting+' ↗','https://hc.jsecs.org/irg/ws2021/app/?id='+row.unified.ws))
+  }
   function senses(values,container=meaning){
     const list=el('ol','senses')
     for(const text of values.filter(s=>s.trim()))list.append(el('li','',text.trim()))
@@ -227,13 +233,15 @@ export function recordView(context){
     }
   }
   toggle('Related forms',false)
-  if(row.related)family(row.glyph?'Base form':'Linked characters',Array.from(row.related,c=>catalog.map.get(c)))
+  if(row.related)family(row.glyph?'Base form':row.unified?'Unified form':'Linked characters',Array.from(row.related,c=>catalog.map.get(c)))
   if(row.char){
     const variants=catalog.related.get(row.char)||[]
     family('Registered variants',variants.filter(r=>r.glyph))
     family('Other forms',variants.filter(r=>!r.glyph))
+  }
+  if(base.char){
     loadVariants().then(map=>{
-      for(const group of map.get(row.char)||[])family(group.label,group.chars.map(c=>catalog.map.get(c)))
+      for(const group of map.get(base.char)||[])family(group.label,group.chars.map(c=>catalog.map.get(c)))
     }).catch(()=>{})
   }
   if(row.ids)family('Same structure',(catalog.structures.get(row.ids)||[]).filter(r=>r!==row))

@@ -26,3 +26,8 @@ Stroke estimates sum the available counts of the component leaves, using Unihan 
 Use Node.js 24 and run `node scripts/build-zi.mjs <snapshot-directory> <lookup-export.lua>`. The directory contains the downloaded directory listing as `ma.json`, component palette as `difficult.json` and the listed character set JSON files under `sets/`, named by set identifier. The optional lookup file contains quoted records, one per line. The script reads text without running Lua. The larger input files are not needed for serving the website.
 
 The generated `data/zi.bin` contains gzip-compressed TSV records. Columns are short digest, original description, stroke estimate, set references, optional simplified drawing and optional related characters. The companion `data/zi-sources.json` contains the set names, component picker, IVS identifiers and record counts.
+## Verified unifications
+
+The site links 133 submitted forms to the Unicode characters cited in the [IRG Working Set 2021 discussion records](https://hc.jsecs.org/irg/ws2021/app/minutes.php?irg=57). For example, [WS2021-00007](https://hc.jsecs.org/irg/ws2021/app/?id=00007) was unified with 丽. These entries display the dictionary information for the linked character, retaining the submitted image and source description. A reading on the linked character may not be attested for every occurrence of the submitted form.
+
+The builder accepts a recorded Unified status and a decision naming the matching character and code point. It checks that the submission number and original IDS match the local record. To reproduce the table, save the meeting records for 57 through 62 as irg-57.html through irg-62.html and run `node scripts/build-irg.mjs <directory>`.

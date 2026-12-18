@@ -1,8 +1,8 @@
 import {normalizeZi} from './zi-notation.js'
 import {toneMarks} from './pinyin.js'
-import {recordView} from './record.js'
+import {recordView} from './record.js?v=3'
 import {loadIndex,save,remove,saveInformation} from './database.js?v=2'
-import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex} from './catalog.js?v=2'
+import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex} from './catalog.js?v=3'
 import {setGlyphStyle,operators,parseIDS,serializeIDS,resolveIDS,renderIDS,renderIDSCanvas,leaves,setDecomposer} from './ids.js'
 import {layoutIcon} from './layout-icons.js'
 
