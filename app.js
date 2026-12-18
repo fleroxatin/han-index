@@ -1,4 +1,4 @@
-import {getTile,getOutline,outlineKey,outlineSvg,outlineCanvas,fontCanvas} from './outlines.js'
+import {getTile,getOutline,outlineKey,outlineSvg,outlineCanvas,fontCanvas,outlineSource} from './outlines.js?v=5'
 import {normalizeZi} from './zi-notation.js'
 import {toneMarks} from './pinyin.js'
 import {recordView} from './record.js?v=4'
@@ -136,7 +136,7 @@ $('#typeface').onclick=()=>{
     }
     dlg.append(el('h3','',name),group)
   }
-  dlg.append(el('p','note','These choices apply to new compositions and characters drawn with a font. Source images keep their original shapes.'))
+  dlg.append(el('p','note','These choices affect letters, symbols and font-based glyphs. Han strokes drawn by KAGE and original source images keep their own shapes.'))
 }
 applyStyle()
 const smallScreen=matchMedia('(max-width:640px)')
@@ -160,6 +160,7 @@ function glyph(row){
     node.append(img)
     describe(node,'Uploaded image')
   }else if(row.id){
+    node.addEventListener('strokesready',()=>describe(node,'KAGE vector'),{once:true})
     node.append(renderIDS(parseIDS(row.ids)))
     describe(node,'Custom composition')
   }else{
@@ -190,7 +191,7 @@ function glyph(row){
         if(outline){
           vector=true
           node.replaceChildren(outlineSvg(outline,row.raw||label(row)))
-          describe(node,'zi.tools vector')
+          describe(node,outlineSource(row))
         }else if(!fallback&&!await tilePromise){
           const missing=el('span','glyph-status','—')
           missing.title='No source image available'
@@ -731,16 +732,16 @@ $('#help').onclick=()=>{
     section('Reuse a glyph','Open any entry to copy its character, save a PNG, bookmark it or insert it into the composer. Shift-click a tile to insert it immediately. The palette changes the colors of custom compositions. Exact matches show the original glyph.'),
     section('Pinyin and meanings','Enter marked Pinyin such as míng or numbered Pinyin such as ming2. Give each meaning its own line. Add information on any record to save your own reading, meaning or notes on this browser.'),
     section('Add your own','New entries live in the same browser database as the full index. Clearing site data deletes personal entries and bookmarks. Publish a record from its detail view to share it across devices. A custom glyph copies as its IDS and does not receive an official Unicode assignment.'),
-    section('Glyphs','The index loads original outlines from zi.tools for visible public entries and caches them in this browser. It uses bundled fonts and source images when needed. Search text, custom entries and notes stay on your device. The composer fits new designs into a square. Private-use shapes are specific to BabelStone Han PUA 1.473. Their stroke counts are estimates.'))
+    section('Glyphs','The index loads original outlines from zi.tools for visible public entries and caches them in this browser. It uses bundled fonts and source images when needed. Search text, custom entries and notes stay on your device. New designs use KAGE to draw Han strokes and choose forms for their position. Try LR广纟 and LR纟广 to compare the final stroke of 纟. Private-use shapes are specific to BabelStone Han PUA 1.473. Their stroke counts are estimates.'))
   dlg.append(anchor('All layout codes and examples ↗',repo+'/blob/main/docs/ids.md'))
 }
 $('#sources').onclick=()=>{
   const dlg=show('Data sources')
   dlg.append(section('Unicode 18.0','102,999 unified and compatibility ideographs, including Extensions A–J. Readings, English definitions, radicals and stroke counts come from Unihan. Some fields are unavailable for rare characters.'),
-    section('Private-use forms','4,736 additional entries from BabelStone Han PUA 1.473, excluding forms marked as encoded in Extension J. Five of the six missing font glyphs have source outlines. U+E87C has a description only.'),
+    section('Private-use forms','4,736 additional entries from BabelStone Han PUA 1.473, excluding forms marked as encoded in Extension J. The six forms missing from the font have separate vector outlines, including a GlyphWiki outline for U+E87C.'),
     section('Outlines and structures','Noto Serif SC, Jigmo and GlyphWiki supply the encoded glyphs. Structural search uses data from Yi Bai and BabelStone. The index includes 130,221 zi.tools structures. Of 29,642 registered variation sequences, 9,795 have separate entries and 19,847 share an entry with a matching shape. It covers the imported snapshots. The live zi.tools database can contain additional forms.'))
-  for(const [name,file] of [['Catalog sources and licenses','data'],['English meanings · CC-CEDICT via MDBG · CC BY-SA 4.0','dictionary'],['Font sources and licenses','fonts'],['Composition rules','ids'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles'],['Additional source images','extra-tiles'],['Matching variants','near-variants']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
-  dlg.append(anchor('Lucide icons ↗',repo+'/blob/main/docs/LICENSE-Lucide.txt'))
+  for(const [name,file] of [['Catalog sources and licenses','data'],['English meanings · CC-CEDICT via MDBG · CC BY-SA 4.0','dictionary'],['Font sources and licenses','fonts'],['Composition rules','ids'],['GlyphWiki strokes and KAGE','strokes'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles'],['Additional source images','extra-tiles'],['Matching variants','near-variants']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
+  dlg.append(anchor('KAGE engine 0.7.0 · GPL v3 ↗','./kage/COPYING.txt'),anchor('KAGE engine source (ZIP)','./kage/source-0.7.0.zip'),anchor('Lucide icons ↗',repo+'/blob/main/docs/LICENSE-Lucide.txt'))
 }
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return

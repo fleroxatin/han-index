@@ -1,3 +1,5 @@
+import {prepareStrokes} from './stroke-layout.js'
+
 // Each operator consumes one, two or three subsequent expressions in prefix order.
 export const operators = [
   ['LR', '⿰', 'Left and right', 2],
@@ -199,8 +201,11 @@ const rows = {
 
 function split(children, horizontal) {
   const optical = horizontal ? columns : rows
-  const weights = children.map(node => {
+  const weights = children.map((node,i) => {
     while (node.children.length === 1) node = node.children[0]
+    // A left radical's narrow form isn't its usual proportion on the right.
+    if(horizontal&&i===children.length-1&&'纟氵亻忄扌彳讠礻衤犭钅饣冫'.includes(node.value))return 1
+    if(horizontal&&i===0&&(node.value==='广'||node.value==='厂'))return .82
     return optical[node.value] || 1
   })
   const total = weights.reduce((sum, weight) => sum + weight, 0)
@@ -313,7 +318,16 @@ function layout(tree, colors, fallback) {
     if (childAxis) slots = split(children, childAxis === columns)
     else if (value === '⿻') slots = [square, square]
     else slots = [square, openings[value + a.value] || surrounds[value]]
-    return children.flatMap((child, i) => draw(child, fit(box, slots[i]), childAxis))
+    const groups=children.map((child,i)=>draw(child,fit(box,slots[i]),childAxis))
+    if(childAxis)groups.forEach((group,i)=>{
+      if(group.length!==1||group[0].content||group[0].horizontal||group[0].vertical)return
+      const item=group[0],horizontal=childAxis===columns
+      item.horizontal=horizontal
+      item.vertical=!horizontal
+      item.side=i===0?(horizontal?1:3):i===groups.length-1?(horizontal?2:4):0
+      if(horizontal&&groups.length===2&&groups[1-i].length===1)item.neighbor=groups[1-i][0]
+    })
+    return groups.flat()
   }
   return draw(resolveIDS(tree), square)
 }
@@ -362,6 +376,10 @@ function drawSVG(parent, items, erasing = false) {
       parent.append(element('rect', {
         x: Math.min(x, x + w), y: Math.min(y, y + h), width: Math.abs(w), height: Math.abs(h), fill: 'black',
       }))
+    } else if(item.paths) {
+      const group=element('g',{fill:erasing?'black':item.fill,'data-component':item.value})
+      for(const d of item.paths)group.append(element('path',{d}))
+      parent.append(group)
     } else {
       const [x, y, w, h] = item.box
       const text = element('text', {
@@ -384,14 +402,23 @@ export function renderIDS(tree, {colors = []} = {}) {
   const items = layout(tree, colors, 'currentColor')
   const glyphs = glyphsIn(items)
   const waits = pendingFonts(glyphs)
-  position(glyphs)
-  drawSVG(svg, items)
-  // Draw immediately with any available fallback, then refit the same SVG
-  // after the selected faces arrive. A failed load still leaves a usable fit.
-  if (waits.length) Promise.allSettled(waits).then(() => {
-    position(glyphs)
+  const strokes=tree.children.length?prepareStrokes(glyphs):null
+  function refresh(){
+    position(glyphs.filter(item=>!item.paths))
     svg.replaceChildren()
     drawSVG(svg, items)
+    if(glyphs.length&&glyphs.every(g=>g.paths)){
+      svg.setAttribute('data-source','KAGE')
+      svg.dispatchEvent(new Event('strokesready',{bubbles:true}))
+    }
+  }
+  if(strokes){
+    // Avoid flashing an incorrect radical before its positional shape arrives.
+    const fallback=setTimeout(refresh,220)
+    strokes.then(()=>{clearTimeout(fallback);refresh()})
+  }else refresh()
+  if(waits.length)Promise.allSettled(waits).then(()=>{
+    if(!strokes||svg.childElementCount)refresh()
   })
   return svg
 }
@@ -428,6 +455,10 @@ function paint(canvas, items, erasing = false, layers = 1) {
     } else if (item.rect) {
       ctx.scale(unit, unit)
       ctx.fillRect(...item.rect)
+    } else if(item.paths) {
+      ctx.scale(unit,unit)
+      ctx.fillStyle=erasing?'#000':item.fill
+      for(const d of item.paths)ctx.fill(new Path2D(d))
     } else {
       const [x, y, w, h] = item.box
       ctx.scale(unit, unit)
@@ -447,8 +478,10 @@ export async function renderIDSCanvas(tree, {size = 1024, colors = []} = {}) {
   if (!Number.isInteger(size) || size < 1 || size > 4096) throw new RangeError('Choose a size from 1 to 4096 pixels.')
   const items = layout(tree, colors, '#111')
   const glyphs = glyphsIn(items)
-  await Promise.all(pendingFonts(glyphs))
-  position(glyphs)
+  if(tree.children.length)await prepareStrokes(glyphs)
+  const text=glyphs.filter(item=>!item.paths)
+  await Promise.all(pendingFonts(text))
+  position(text)
   const canvas = canvasOf(size)
   paint(canvas, items)
   return canvas

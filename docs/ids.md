@@ -43,9 +43,9 @@ The composer arranges glyphs inside a square using the [Unicode ideographic desc
 
 The catalog looks for an existing entry first. A match such as `LR冫石` displays the finished 㓈 (U+34C8). Component colors apply to new compositions.
 
-For new compositions the preview approximates shape and spacing. A type designer may change individual strokes when combining two characters. The renderer keeps their existing outlines and adjusts their size and position.
+For custom designs the composer places [GlyphWiki strokes](strokes.md) and draws their outlines using KAGE. A component can change shape depending on its position. Compare [LR广纟](https://fleroxatin.github.io/han-index/?ids=LR广纟) with [LR纟广](https://fleroxatin.github.io/han-index/?ids=LR纟广). On the right, 纟 ends with a horizontal stroke. On the left, it ends with a rising stroke. For compositions made entirely of KAGE paths, the saved entry includes a **Download SVG** link in References.
 
-The composer measures the visible strokes of each radical, letter or symbol in the selected typeface. Each part fits its own area of the square, including inside nested or mirrored layouts. If the typeface is still loading, the preview adjusts once it arrives. PNG export waits for the selected fonts and uses the same measurements. Unusual symbols outside the bundled fonts depend on installed font coverage. A PNG preserves the appearance on other devices.
+For letters, symbols and components without usable stroke data, the composer measures ink in the selected typeface. Each part fits its own area of the square, including inside nested or mirrored layouts. If the typeface is still loading, the preview adjusts once it arrives. PNG export waits for the selected fonts and uses the same measurements. Unusual symbols outside the bundled fonts depend on installed font coverage. A PNG preserves the appearance on other devices.
 
 Replacement and subtraction search one matching component at a time, starting with explicit parts and then consulting the catalog. If replacement cannot find the part, spell out the base, for example `RP⿰日月月木`. When a stroke group cannot be separated structurally, subtraction approximates it using a cutout. The preview can be inaccurate when the deleted part differs in size or position from its standalone shape.
 

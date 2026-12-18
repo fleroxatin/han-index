@@ -1,6 +1,6 @@
 # Han Index
 
-[Open Han Index](https://fleroxatin.github.io/han-index/) · [Try a mixed-script glyph](https://fleroxatin.github.io/han-index/?ids=RD%E5%B9%BFLRKO) · [Browse zi.tools forms](https://fleroxatin.github.io/han-index/?block=15)
+[Open Han Index](https://fleroxatin.github.io/han-index/) · [Try the stroke composer](https://fleroxatin.github.io/han-index/?ids=LR%E5%B9%BF%E7%BA%9F) · [Try a mixed-script glyph](https://fleroxatin.github.io/han-index/?ids=RD%E5%B9%BFLRKO) · [Browse zi.tools forms](https://fleroxatin.github.io/han-index/?block=15)
 
 An English browser for Han ideographs, unencoded structures and written variants. The default order is total strokes, then radical, then the original CJK Unified Ideographs block first within ties. Unknown counts come last. The index shows 247,751 entries before personal additions. Another 19,847 registered variants share entries with matching shapes. Their identifiers remain searchable.
 
@@ -15,7 +15,7 @@ An English browser for Han ideographs, unencoded structures and written variants
 
 - Search for `明`, `U+660E`, `ming`, `bright`, `日月` or `LR日月`. Use `+木` to find structures containing 木. Type `WS2024-00003` or `MJ068101` for a source reference.
 - In **All blocks**, choose **zi.tools forms** or **IVD variants** to browse them separately. A label like `990A·22` denotes U+990A plus variation selector 22. Copying a distinct variant preserves both characters. Search for `4E00-17` to open 一. Its matching variants appear under References.
-- Choose a layout, or type a nested description like `RD广LRKO` or `UD木LR木木`. The **Aa** control sets the Han and letter typefaces separately. Use the palette for black or multicolor custom compositions. Matches such as `LR冫石` show the actual catalog glyph.
+- Choose a layout, or type a nested description like `RD广LRKO` or `UD木LR木木`. New designs use KAGE to draw Han strokes according to component position. The **Aa** control sets the typefaces for letters and font-based glyphs. Use the palette for black or multicolor custom compositions. Matches such as `LR冫石` show the actual catalog glyph.
 - Select any glyph for its component diagram, English meanings when available, full record, related forms and PNG download. Shift-click a tile to insert it into the composer. Press `/` to search. Use the arrow keys to turn pages, or step through entries in the details window.
 
 ## Add records
@@ -38,5 +38,5 @@ This is an independent implementation inspired by [zi.tools](https://zi.tools/).
 - [Image provenance and coverage](docs/tiles.md)
 - [Variation sequence registry](docs/ivs.md) and [grouping rules](docs/near-variants.md)
 - [Fonts and licenses](docs/fonts.md)
-- [Composition syntax](docs/ids.md)
+- [Composition syntax](docs/ids.md) and [GlyphWiki strokes and KAGE](docs/strokes.md)
 - [Lucide icon license](docs/LICENSE-Lucide.txt)

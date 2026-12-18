@@ -90,9 +90,11 @@ is hosted unchanged under the publisher’s [web-hosting permission](https://www
 Its internal version is 1.472. It covers 4,730 of the selected records. For
 U+E87B, U+E87C, U+E87D, U+E87F, U+F55A and U+F55B the loader sets
 `drawFromIDS` to flag missing font outlines. The catalog looks up the
-original structure in the zi.tools glyph data. Five of these entries
-have bundled vectors. U+E87C displays its source description while no
-matching source image is available.
+original structure in the glyph data. Five of these entries have
+bundled zi.tools vectors. For U+E87C, [GlyphWiki’s PUA entry](https://glyphwiki.org/wiki/unstable-bsh-e87c)
+references [⿰革聶](https://glyphwiki.org/glyph/u2ff0-u9769-u8076.svg),
+whose original path is bundled in [glyphwiki.js](../data/glyphwiki.js)
+under the [GlyphWiki data license](../strokes/LICENSE-GlyphWiki.txt).
 Copyright © 1994–1999 Arphic Technology Co., Ltd. and © 2009–2025 Andrew West.
 See the [Arphic Public License](../data/ARPHICPL.TXT).
 
