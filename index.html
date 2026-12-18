@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="fonts/song/song.css">
 <link rel="stylesheet" href="fonts/ivs/ivs.css">
-<link rel="stylesheet" href="style.css">
-<script src="app.js" type="module"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script src="app.js?v=2" type="module"></script>
 </head>
 <body>
 <header class="top"><div class="wrap bar">
@@ -46,7 +46,7 @@
 </div>
 <label class="select order"><i data-i="ArrowDownWideNarrow"></i><span>Stroke count</span><select id="sort" aria-label="Sort by"><option value="strokes">Stroke count</option><option value="radical">Radical</option><option value="unicode">Unicode</option><option value="block">Block</option></select><i data-i="ChevronDown"></i></label>
 </div>
-<div id="response" class="row" hidden><span></span><button class="link" id="reset">Clear filters</button></div>
+<div id="response" class="row" hidden><span></span><select aria-label="zi.tools source set" id="setSelect" hidden><option value="">All zi.tools sets</option><option value="lookup">Lookup only</option></select><button class="link" id="reset">Clear filters</button></div>
 <div class="results" id="results" aria-label="Ideographs"><div class="empty" id="loading">Loading the index…</div></div>
 <div class="pager row" id="pager" hidden>
 <span id="range"></span>

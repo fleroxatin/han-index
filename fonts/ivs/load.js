@@ -1,10 +1,11 @@
 // These supplementary private-use values exist only for drawing. Search,
 // clipboard, links and database entries always use the original IVS string.
+import {getResource} from '../../data/fetch.js'
 const aliases = new Map()
 let pending
 
 async function readRegistry() {
-  const response = await fetch(new URL('./ivs.bin', import.meta.url))
+  const response = await getResource(new URL('./ivs.bin', import.meta.url))
   if (!response.ok) throw new Error(`Could not load the variation registry (HTTP ${response.status}).`)
   const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
   const lines = (await new Response(stream).text()).split('\n')

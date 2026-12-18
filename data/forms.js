@@ -1,7 +1,8 @@
+import {getResource} from './fetch.js'
 import {loadIVS} from '../fonts/ivs/load.js'
 export async function loadForms(){
   const [request,source,ivs]=await Promise.all([
-    fetch(new URL('zi.bin',import.meta.url)),fetch(new URL('zi-sources.json',import.meta.url)).then(r=>r.json()),loadIVS()
+    getResource(new URL('zi.bin',import.meta.url)),getResource(new URL('zi-sources.json',import.meta.url)).then(r=>r.json()),loadIVS()
   ])
   if(!request.ok)throw Error('Could not load the structure index.')
   const table=await new Response(request.body.pipeThrough(new DecompressionStream('gzip'))).text()

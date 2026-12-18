@@ -1,6 +1,7 @@
+import {getResource} from './fetch.js'
 // Rows are in Unicode scalar order, with an @HEX marker before each new range.
 async function fetchTable(name) {
-  const response = await fetch(new URL(`./${name}.bin`, import.meta.url))
+  const response = await getResource(new URL(`./${name}.bin`, import.meta.url))
   if (!response.ok) throw new Error(`Could not load ${name} (HTTP ${response.status}).`)
   const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
   return (await new Response(stream).text()).split('\n')

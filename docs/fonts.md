@@ -72,3 +72,6 @@ The Song builder uses the group ordering from `fonts/fonts.css` and a
 SHA-256-pinned upstream OTF. To run it offline, pass the original file with
 `--source path/to/NotoSerifCJKsc-Regular.otf`. It checks every resulting
 character map, glyph bound and font weight.
+## Mixed-script lettering
+
+The optional letter styles use [STIX Two Text](https://github.com/google/fonts/tree/main/ofl/stixtwotext) by the STIX Fonts Project Authors and [Noto Serif](https://github.com/google/fonts/tree/main/ofl/notoserif) by the Noto Project Authors. Both use the SIL Open Font License 1.1. See [STIX](../fonts/letters/OFL-STIX.txt) and [Noto](../fonts/letters/OFL-Noto.txt). The web files are WOFF2 conversions at regular weight 400 and default width. The Times option uses a local serif font. The UI uses the device's system font at regular weight.

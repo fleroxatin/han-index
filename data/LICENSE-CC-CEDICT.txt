@@ -1,0 +1,20 @@
+CC-CEDICT single-character English dictionary
+
+The file dictionary-en.bin is adapted from CC-CEDICT by the CC-CEDICT
+contributors and editors, published by MDBG.
+https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+https://cc-cedict.org/wiki/start#attribution
+
+Base work CEDICT copyright © 1997, 1998 Paul Andrew Denisowski.
+Source release 2026-12-18 08:51:04 UTC
+Source archive SHA-256 5bf30ef11adb26f802088a8e7b7d970486ba203ea285f015d235e693203fc86e
+
+Adaptation for Han Index retains single-character Han headwords, converts
+numeric Pinyin to tone marks, and stores separate English senses in a
+compressed table. This table is shared under the same Creative Commons
+Attribution-ShareAlike 4.0 International License as CC-CEDICT.
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
+
+The dictionary is provided without warranty. This notice covers the
+derived dictionary table. Other project resources have separate terms.

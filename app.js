@@ -1,7 +1,8 @@
 import {normalizeZi} from './zi-notation.js'
-import {loadReadings, loadVariants} from './data/load.js'
-import {loadIndex,save,remove} from './database.js'
-import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,sorts,hex} from './catalog.js'
+import {toneMarks} from './pinyin.js'
+import {recordView} from './record.js'
+import {loadIndex,save,remove,saveInformation} from './database.js?v=2'
+import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex} from './catalog.js?v=2'
 import {setGlyphStyle,operators,parseIDS,serializeIDS,resolveIDS,renderIDS,renderIDSCanvas,leaves,setDecomposer} from './ids.js'
 import {layoutIcon} from './layout-icons.js'
 
@@ -50,6 +51,9 @@ function toast(text){
 }
 function show(title,cls=''){
   $('#dialogTitle').textContent=title
+  modal.classList.toggle('wide',cls==='record')
+  modal.querySelector('.page-turn')?.remove()
+  if(cls!=='record')detailStack.length=0
   content.className=cls
   content.replaceChildren()
   if(!modal.open)modal.showModal()
@@ -63,6 +67,7 @@ modal.addEventListener('click',e=>{
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()
 })
 modal.addEventListener('close',()=>{
+  detailStack.length=0
   $('#toast').hidden=true
   document.body.append($('#toast'))
 })
@@ -90,7 +95,7 @@ function remember(name,value){
   try{localStorage.setItem(key+name,JSON.stringify(value))}catch{toast('Browser storage unavailable. Changes will last for this session.')}
 }
 const state={
-  query:'',tab:'all',marks:new Set(preference('marks',[])),block:'',strokes:'',radical:'',sort:'strokes',
+  query:'',tab:'all',source:'',marks:new Set(preference('marks',[])),block:'',strokes:'',radical:'',sort:'strokes',
   view:preference('view','grid'),page:1
 }
 let extraSources,tiles
@@ -186,7 +191,7 @@ function mark(row){
   remember('marks',[...state.marks])
   refresh(false)
   compose()
-  if(modal.open)details(row)
+  if(modal.open)details(row,false)
   toast(state.marks.has(row.key)?'Bookmarked':'Bookmark removed')
 }
 function setTab(tab,reset=true){
@@ -211,14 +216,14 @@ matchMedia('(max-width:840px)').onchange=()=>{
   if(mobile()&&document.body.classList.contains('expanded'))setTab('compose')
 }
 function clearFilters(){
-  Object.assign(state,{query:'',block:'',radical:'',strokes:''})
+  Object.assign(state,{query:'',source:'',block:'',radical:'',strokes:''})
   search.value=''
   refresh()
 }
 function navigate(q){
   modal.close()
   setTab('all',false)
-  Object.assign(state,{query:q,block:'',radical:'',strokes:''})
+  Object.assign(state,{query:q,source:'',block:'',radical:'',strokes:''})
   search.value=q
   refresh()
 }
@@ -237,6 +242,9 @@ function refresh(first=true){
   $('#clear').hidden=!state.query
   $('kbd').hidden=!!state.query
   $$('.toggle button').forEach(b=>b.ariaPressed=String(b.dataset.view===state.view))
+  $('#setSelect').hidden=state.block!=='15'
+  if(state.block!=='15')state.source=''
+  $('#setSelect').value=state.source
   if(!catalog)return
   results=catalog.filter(state)
   $('#count').textContent=fmt(results.length)
@@ -294,7 +302,8 @@ $$('[data-view]').forEach(b=>b.onclick=()=>{
   remember('view',state.view)
   refresh(false)
 })
-for(const [i,b] of blocks.entries())$('#block').add(new Option(b[2],i))
+for(const i of [15,16,13,14,0,1,2,3,4,5,6,7,8,9,10,11,12])$('#block').add(new Option(blocks[i][2],i))
+$('#setSelect').onchange=e=>{state.source=e.target.value;refresh()}
 for(const id of ['block','strokes','sort']){
   $('#'+id).onchange=e=>{state[id]=e.target.value;refresh()}
 }
@@ -361,7 +370,7 @@ function applyOperator(op){
   }else if(tree?.children.length && (document.activeElement!==expr || start===text.length)){
     const args=tree.children
     expr.value=op.code+args.slice(0,op.arity).map(serializeIDS).join('')
-    expr.setSelectionRange(expr.value.length,expr.value.length)
+    expr.setSelectionRange(text===example?op.code.length:expr.value.length,expr.value.length)
   }else{
     expr.setRangeText(op.code,start,end,'end')
   }
@@ -433,7 +442,7 @@ $('#expand').onclick=e=>{
   e.currentTarget.ariaLabel=e.currentTarget.title=big?'Collapse composer':'Expand composer'
   scrollTo(0,0)
 }
-$('#copychar').onclick=()=>copy(match[0]?.char||serializeIDS(tree))
+$('#copychar').onclick=()=>copy(match[0]?.char||match[0]?.raw||serializeIDS(tree))
 $('#png').onclick=()=>png()
 $('#saveMark').onclick=()=>mark(match[0])
 $('#find').onclick=()=>{
@@ -468,110 +477,57 @@ $('#parts').onclick=()=>{
     dlg.append(section)
   }
 }
-function details(row){
-  const dlg=show(label(row))
+const detailStack=[]
+function details(row,push=true){
+  if(push && modal.open && content.className==='record' && selection!==row)detailStack.push(selection)
   selection=row
-  const image=glyph(row)
-  image.classList.add('detailGlyph')
-  const actions=el('div','actions')
-  const starred=state.marks.has(row.key)
-  actions.append(button(row.char?'Copy':row.ids?'Copy IDS':'Copy ID',()=>copy(row.char||row.raw||row.ids||label(row)),'Copy'),
-    button('PNG',()=>png(row),'Download'),
-    button(starred?'Bookmarked':'Bookmark',()=>mark(row),'Bookmark',starred?'marked':''))
-  const list=el('dl')
-  const entry=(key,value)=>{
-    if(!value)return
-    const dd=el('dd')
-    dd.append(value)
-    list.append(el('dt','',key),dd)
+  const dlg=show(label(row),'record')
+  modal.scrollTop=0
+  const index=results.indexOf(row)
+  const list=index>=0&&results.length>1?results:catalog.all
+  const pos=list===results?index:list.indexOf(row)
+  const turn=el('div','page-turn flex')
+  if(detailStack.length)turn.append(button('Back',()=>details(detailStack.pop(),false),'ChevronLeft','flat'))
+  const prev=button('Previous',()=>details(list[pos-1],false),'ChevronLeft','flat')
+  const next=button('Next',()=>details(list[pos+1],false),'','flat')
+  next.append(icon('ChevronRight'))
+  prev.disabled=pos<=0
+  next.disabled=pos>=list.length-1
+  turn.append(prev,el('span','small',fmt(pos+1)+' / '+fmt(list.length)),next)
+  $('#close').before(turn)
+  recordView({row,dlg,extraSources,catalog,el,button,glyph,tileOf,anchor,starred:state.marks.has(row.key),mark,details,copy,png,insert,useExpression,navigate,
+    publish,deleteEntry,editInfo,writable})
+}
+function editInfo(row){
+  if(row.id&&!row.published){addEntry(row.ids,row);return}
+  const dlg=show('Personal information for '+label(row))
+  const form=el('form')
+  form.innerHTML='<label>Pinyin<input name="pinyin" placeholder="míng or ming2" maxlength="120" autocomplete="off"><span id="tonePreview" class="note"></span></label>'+
+    '<label>Meaning<textarea name="meaning" rows="3" maxlength="900" placeholder="One meaning per line"></textarea></label>'+
+    '<label>Notes<textarea name="notes" rows="5" maxlength="2500" placeholder="Examples, usage or sources"></textarea></label>'+
+    '<p class="note">Saved on this browser. You can find annotated entries in My ideographs. Leave all fields blank to remove your information.</p>'+
+    '<div class="actions"><button type="button">Cancel</button><button type="submit" class="primary">Save information</button></div>'
+  dlg.append(form)
+  const {pinyin,meaning,notes}=form.elements
+  pinyin.value=row.personal?.pinyin||''
+  meaning.value=row.personal?.meaning||''
+  notes.value=row.personal?.notes||''
+  pinyin.oninput=()=>$('#tonePreview').textContent=pinyin.value===toneMarks(pinyin.value)?'':toneMarks(pinyin.value)
+  form.querySelector('button').onclick=()=>details(row)
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    const info={pinyin:toneMarks(pinyin.value.trim()),meaning:meaning.value.trim(),notes:notes.value.trim()}
+    const personal=Object.values(info).some(Boolean)?info:null
+    try{
+      await saveInformation(row.key,personal)
+      row.personal=personal
+      catalog.textIndex=null
+      refresh(false)
+      details(row)
+      toast(personal?'Information saved':'Personal information removed')
+    }catch{toast('Could not save the changes in this browser.')}
   }
-  entry('Block',blocks[row.block][2])
-  entry('Strokes',row.strokes?String(row.strokes)+(row.block===13||row.zi?' (estimated)':''):'Unknown')
-  if(row.radical)entry('Radical',radicals[row.radical-1]+' · '+row.radical)
-  entry('Meaning',row.definition)
-  entry(row.id?'Reading':'Mandarin',row.reading)
-  if(row.char&&row.block!==13)loadReadings().then(readings=>{
-    const extra=readings.get(row.char)
-    if(!extra)return
-    entry('Cantonese',extra.cantonese)
-    entry('Japanese',extra.japanese)
-    entry('Korean',extra.korean)
-  }).catch(()=>entry('Readings','Additional readings unavailable offline.'))
-  if(row.char){
-    loadVariants().then(map=>{
-      for(const group of map.get(row.char)||[]){
-        const related=el('div','ribbon')
-        for(const ch of group.chars){
-          const target=catalog.map.get(ch)
-          if(target)related.append(button(ch,()=>details(target)))
-        }
-        if(related.childElementCount)entry(group.label,related)
-      }
-    }).catch(()=>{})
-  }
-  if(row.ids){
-    const line=el('div','ribbon')
-    for(const ids of [row.ids,...row.alternatives]){
-      const b=button(ids,()=>useExpression(ids))
-      b.title='Open in composer'
-      line.append(b)
-    }
-    entry('Structure',line)
-  }
-  if(row.zi){
-    entry('Rendering',tileOf(row)?'Source image · 64 px':row.raw===row.ids?'Composed from IDS':'Approximate composition')
-    if(row.raw!==row.ids)entry('Source IDS',row.raw)
-    if(row.sources){
-      const links=el('div','ribbon')
-      for(const ref of row.sources.split('|')){
-        const set=ref.slice(0,ref.indexOf('-')).toLowerCase()
-        const link=anchor(ref+' ↗','https://zi.tools/?secondary=character_set&set='+encodeURIComponent(set))
-        link.title=extraSources.sourceNames[set]||set
-        links.append(link)
-      }
-      entry('Set records',links)
-    }else entry('Source','zi.tools component lookup')
-  }
-  if(row.glyph){
-    entry('Sequence',Array.from(row.char).map(hex).join(' '))
-    entry('Registry',row.sources)
-  }
-  const related=new Set(row.related||'')
-  if(row.char)for(const r of catalog.related.get(row.char)||[])related.add(r.key)
-  if(row.zi||row.block===13)for(const r of catalog.structures.get(row.ids)||[])if(r.key!==row.key&&!r.id)related.add(r.key)
-  if(related.size){
-    const line=el('div','ribbon variants')
-    for(const key of related){
-      const r=catalog.map.get(key)
-      if(!r)continue
-      const b=button('',()=>details(r))
-      b.title=label(r)
-      b.append(glyph(r))
-      line.append(b)
-    }
-    if(line.childElementCount)entry('Other forms',line)
-  }
-  if(row.block===13)entry('Source',anchor('BabelStone Han PUA 1.473','https://www.babelstone.co.uk/Fonts/PUA.html#U_'+row.cp.toString(16).toUpperCase()))
-  if(row.drawFromIDS)entry('Rendering','Reconstructed from components')
-  if(row.id)entry('Storage',row.published?'Shared index':'This browser')
-  const more=el('div','actions')
-  if(row.ids||row.char)more.append(button('Compose',()=>useExpression(row.ids||row.char),'Columns2'),
-    button('Insert',()=>insert(row.char||row.ids),'Plus'))
-  if(row.char)more.append(button('Contains '+row.char,()=>navigate('+'+row.char),'Search'))
-  if(row.char&&row.ids)more.append(button('Copy IDS',()=>copy(row.ids)))
-  dlg.append(image,actions,list,more)
-  if(row.char||row.zi){
-    const links=el('div','row small fine')
-    links.append(anchor('zi.tools ↗','https://zi.tools/zi/'+encodeURIComponent(row.char||row.raw)),
-      button('Copy link',()=>copy(location.origin+location.pathname+'?q='+encodeURIComponent(label(row))),'Copy','link'))
-    if(row.char&&row.block!==13)links.append(anchor('Unihan ↗','https://www.unicode.org/cgi-bin/GetUnihanData.pl?codepoint='+row.cp.toString(16)))
-    dlg.append(links)
-  }else if(row.id&&!row.published){
-    const controls=el('div','actions fine')
-    controls.append(button('Edit',()=>addEntry(row.ids,row),'Pencil'),button('Publish to GitHub',()=>publish(row),'Upload'),
-      button('Delete',()=>deleteEntry(row),'Trash2','danger'))
-    dlg.append(controls)
-  }
+  pinyin.focus()
 }
 function addEntry(initial='',existing=null){
   if(!catalog){toast('Wait for the index to load.');return}
@@ -580,8 +536,9 @@ function addEntry(initial='',existing=null){
   const form=el('form')
   form.innerHTML='<div class="formPreview"><div class="glyph" id="creation"></div><label>Composition (IDS)<input name="ids" maxlength="2048" placeholder="RD广LRKO" spellcheck="false"></label></div>'+
     '<div class="fields"><label>Stroke count<input name="strokes" required min="1" max="999" type="number" placeholder="Enter count"></label><label>Radical<select name="radical"><option value="0">Unspecified</option></select></label></div>'+
-    '<label>Reading (optional)<input name="reading" maxlength="80" autocomplete="off"></label>'+
-    '<label>Meaning or name (optional)<textarea name="definition" maxlength="400" rows="2"></textarea></label>'+
+    '<label>Pinyin (optional)<input name="reading" maxlength="120" placeholder="míng or ming2" autocomplete="off"><span class="note" id="tonePreview"></span></label>'+
+    '<label>Meaning (optional)<textarea name="definition" maxlength="900" rows="2" placeholder="One meaning per line"></textarea></label>'+
+    '<label>Notes (optional)<textarea name="notes" maxlength="2500" rows="3" placeholder="Examples, usage or sources"></textarea></label>'+
     '<details><summary>Use a glyph image</summary><p class="note">Choose a PNG, JPEG or WebP to use in the index. You can leave the composition blank for an image-only entry.</p><input type="file" accept="image/png,image/jpeg,image/webp" id="picture"><button type="button" class="link" id="removeImage">Remove image</button></details>'+
     '<div class="error" role="alert" hidden></div><div class="note">Saved in the full index on this browser. Open your entry to publish it to the shared index on GitHub.</div>'+
     '<div class="actions"><button class="cancel" type="button">Cancel</button><button class="primary" type="submit">'+(existing?'Save changes':'Add to index')+'</button></div>'
@@ -595,6 +552,8 @@ function addEntry(initial='',existing=null){
   radical.value=existing?.radical||'0'
   reading.value=existing?.reading||''
   definition.value=existing?.definition||''
+  form.elements.notes.value=existing?.notes||''
+  reading.oninput=()=>$('#tonePreview').textContent=reading.value!==toneMarks(reading.value)?toneMarks(reading.value):''
   function message(msg){
     err.hidden=!msg
     err.textContent=msg
@@ -650,7 +609,7 @@ function addEntry(initial='',existing=null){
       const parsed=ids.value.trim()?parseIDS(ids.value):null
       if(parsed)resolveIDS(parsed)
       const row=customRow({id:existing?.id||crypto.randomUUID().replaceAll('-',''),ids:ids.value,
-        radical:+radical.value,strokes:+strokes.value,definition:definition.value,reading:reading.value,image})
+        radical:+radical.value,strokes:+strokes.value,definition:definition.value,pinyin:toneMarks(reading.value),notes:form.elements.notes.value,image})
       if(!image&&!parsed.children.length)throw Error('Use a layout and components, or attach a glyph image.')
       const dupe=parsed&&catalog.matches(parsed).find(r=>r.id && r.id!==row.id && r.image===row.image)
       if(dupe)throw Error('You already have this composition in '+label(dupe)+'.')
@@ -695,7 +654,7 @@ function publish(row){
   const params=new URLSearchParams({filename})
   if(json.length<1400)params.set('value',json)
   const url=repo+'/new/main?'+params
-  dlg.append(el('p','','This makes your glyph, reading and description public. GitHub will ask you to review the new entry. Commit it to main to include it in the next site build. Only repository maintainers can publish directly.'))
+  dlg.append(el('p','','This makes your glyph, Pinyin, meanings and notes public. GitHub will ask you to review the new entry. Commit it to main to include it in the next site build. Only repository maintainers can publish directly.'))
   dlg.append(el('p','note','Check the filename and contents before committing. If the editor is blank, paste the record below.'))
   const field=el('textarea')
   field.readOnly=true;field.rows=5;field.value=json
@@ -712,8 +671,10 @@ $('#help').onclick=()=>{
   const dlg=show('Using Han Index')
   dlg.append(section('Search','Enter 明, U+660E, ming, bright, or LR日月. Search for 日月 to find shapes with both components. A plus sign before a single component, as in +木, finds characters containing it. Press / to start searching.'),
     section('Browse','The default order uses total strokes, then Kangxi radical, with the original Unified Ideographs block first within each tie. Filter by block, stroke count or radical. Use the page number to jump or the arrow keys to turn pages.'),
+    section('Variants and unencoded forms','In All blocks, select zi.tools forms to filter by source set. Search a record number such as WS2024-00003, or an original structure. Select IVD variants to see registered forms. A code like 990A·22 means U+990A with variation selector 22. Open a base character such as 養 to compare its other forms.'),
     section('Compose','Put each layout before its parts. LR日月 places 日 left of 月. UD木LR木木 nests two layouts. Try RD广LRKO for letters inside 广. Select text and choose a layout to wrap it. Use a backslash before a letter to keep a two-letter code literal.'),
     section('Reuse a glyph','Open any entry to copy its character, save a PNG, bookmark it or insert it into the composer. Shift-click a tile to insert it immediately. The palette button switches between component colors and black.'),
+    section('Pinyin and meanings','Enter marked Pinyin such as míng or numbered Pinyin such as ming2. Give each meaning its own line. Add information on any record to save your own reading, meaning or notes on this browser.'),
     section('Add your own','New entries live in the same browser database as the full index. Clearing site data deletes personal entries and bookmarks. Publish a record from its detail view to share it across devices. A custom glyph copies as its IDS and does not receive an official Unicode assignment.'),
     section('Glyphs','Encoded characters use bundled outlines. The composer fits individual components into a square. A composed preview can differ from a finished glyph. Private-use shapes are specific to BabelStone Han PUA 1.473. Their stroke counts are estimates.'))
   dlg.append(anchor('All layout codes and examples ↗',repo+'/blob/main/docs/ids.md'))
@@ -722,17 +683,17 @@ $('#sources').onclick=()=>{
   const dlg=show('Data sources')
   dlg.append(section('Unicode 18.0','102,999 unified and compatibility ideographs, including Extensions A–J. Readings, English definitions, radicals and stroke counts come from Unihan. Some fields are unavailable for rare characters.'),
     section('Private-use forms','4,736 additional entries from BabelStone Han PUA 1.473, excluding forms marked as encoded in Extension J. Six glyphs absent from the published font use the composer.'),
-    section('Outlines and structures','Jigmo and GlyphWiki supply the encoded glyphs. Structural search uses data from Yi Bai and BabelStone. The index combines 130,221 distinct zi.tools structure records and 29,642 registered ideographic variation sequences with the Unicode and BabelStone data. It covers the imported snapshots. The live zi.tools database can contain additional forms.'))
-  for(const [name,file] of [['Catalog sources and licenses','data'],['Font sources and licenses','fonts'],['Composition rules','ids'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
+    section('Outlines and structures','Noto Serif SC, Jigmo and GlyphWiki supply the encoded glyphs. Structural search uses data from Yi Bai and BabelStone. The index combines 130,221 distinct zi.tools structure records and 29,642 registered ideographic variation sequences with the Unicode and BabelStone data. It covers the imported snapshots. The live zi.tools database can contain additional forms.'))
+  for(const [name,file] of [['Catalog sources and licenses','data'],['English meanings · CC-CEDICT via MDBG · CC BY-SA 4.0','dictionary'],['Font sources and licenses','fonts'],['Composition rules','ids'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
   dlg.append(anchor('Lucide icons ↗',repo+'/blob/main/docs/LICENSE-Lucide.txt'))
 }
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return
   if(modal.open){
     if(['ArrowLeft','ArrowRight'].includes(e.key)&&selection&&$('#dialogTitle').textContent===label(selection)){
-      const index=results.indexOf(selection)
-      const row=results[index+(e.key==='ArrowRight'?1:-1)]
-      if(index>=0&&row){e.preventDefault();details(row)}
+      e.preventDefault()
+      const controls=$$('.page-turn button')
+      controls.at(e.key==='ArrowRight'?-1:-2)?.click()
     }
     return
   }
@@ -752,7 +713,15 @@ async function start(){
     const data=await loadIndex()
     writable=data.writable
     extraSources=data.source
+    for(const [key,description] of Object.entries(extraSources.sourceNames)){
+      const name=key.toUpperCase()
+      $('#setSelect').add(new Option(name+' · '+description,name))
+    }
     catalog=new Catalog(data.rows)
+    for(const {refKey,personal} of data.annotations){
+      const row=catalog.map.get(refKey)
+      if(row)row.personal=personal
+    }
     setDecomposer(c=>{
       const row=catalog.map.get(c)
       return row?.ids?[row.ids,...row.alternatives]:[]
@@ -768,7 +737,7 @@ async function start(){
       tiles=map
       if(results.slice((state.page-1)*perPage(),state.page*perPage()).some(r=>r.zi))page(state.page,false)
       compose()
-      if(modal.open&&selection?.zi&&$('#dialogTitle').textContent===label(selection))details(selection)
+      if(modal.open&&selection?.zi&&$('#dialogTitle').textContent===label(selection))details(selection,false)
     }).catch(()=>{})
     if(data.offline)toast('Shared entries could not be refreshed.')
   }catch(error){

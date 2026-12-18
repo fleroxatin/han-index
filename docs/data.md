@@ -1,6 +1,6 @@
 # Han Index data
 
-The bundled catalog has 107,735 records. It covers the assigned CJK unified
+The Unicode and private-use tables have 107,735 records. The [zi.tools forms](zi.md) and [IVD variants](ivs.md) are indexed separately. It covers the assigned CJK unified
 and compatibility ideographs in [Unicode 18.0.0](https://www.unicode.org/versions/Unicode18.0.0/)
 and the unstarred entries in a specific version of the BabelStone private-use
 table. Unencoded ideographs have no exhaustive worldwide registry.

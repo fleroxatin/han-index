@@ -1,6 +1,7 @@
-import {loadForms,expandForms} from './data/forms.js'
-import {loadData} from './data/load.js'
-import {customRow,toRecord} from './catalog.js'
+import {getResource} from './data/fetch.js'
+import {loadForms,expandForms} from './data/forms.js?v=2'
+import {loadData} from './data/load.js?v=2'
+import {customRow,toRecord} from './catalog.js?v=2'
 
 const version='unihan-18.0-pua-1.473-zi-1'
 const storeName='ideographs'
@@ -29,11 +30,16 @@ function read(){
   })
 }
 async function shared(){
-  const response=await fetch('./entries.json',{cache:'no-cache'})
+  const response=await getResource('./entries.json',{cache:'no-cache'})
   if(!response.ok)throw Error('Shared entries unavailable')
   const content=await response.text()
   if(content.startsWith('---'))return []
-  return Object.values(JSON.parse(content)).filter(x=>x?.id).map(x=>customRow(x,true))
+  const published=[]
+  for(const record of Object.values(JSON.parse(content))){
+    if(!record?.id)continue
+    try{published.push(customRow(record,true))}catch{console.warn('Skipped an invalid public entry.')}
+  }
+  return published
 }
 export async function loadIndex(){
   let offline=false
@@ -47,14 +53,16 @@ export async function loadIndex(){
     if(db)write(store=>store.put({version,rows:base,forms},'unicode')).catch(()=>{})
   }
   const published=await common
-  const ids=new Set(published.map(x=>x.id))
+  const byId=new Map(published.map(x=>[x.id,x]))
   const local=entries.filter(x=>x.id).map(x=>{
-    const row=customRow(x)
-    if(ids.has(row.id))row.published=true
+    const row=byId.get(x.id)||customRow(x)
     row.owned=true
     return row
   })
-  return {source:forms.source,rows:base.concat(expandForms(base,forms),published,local), writable:!!db, offline}
+  return {annotations:entries.filter(x=>x.refKey),source:forms.source,rows:base.concat(expandForms(base,forms),published,local), writable:!!db, offline}
+}
+export function saveInformation(refKey,personal){
+  return write(store=>personal?store.put({refKey,personal},'note:'+refKey):store.delete('note:'+refKey))
 }
 export function save(row){
   return write(store=>store.put(toRecord(row),row.id))

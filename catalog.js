@@ -1,3 +1,4 @@
+import {readingKey} from './pinyin.js'
 import {parseIDS, serializeIDS, resolveIDS, operators} from './ids.js'
 
 export const radicals = Array.from('一丨丶丿乙亅二亠人儿入八冂冖冫几凵刀力勹匕匚匸十卜卩厂厶又口囗土士夂夊夕大女子宀寸小尢尸屮山巛工己巾干幺广廴廾弋弓彐彡彳心戈戶手支攴文斗斤方无日曰月木欠止歹殳毋比毛氏气水火爪父爻爿片牙牛犬玄玉瓜瓦甘生用田疋疒癶白皮皿目矛矢石示禸禾穴立竹米糸缶网羊羽老而耒耳聿肉臣自至臼舌舛舟艮色艸虍虫血行衣襾見角言谷豆豕豸貝赤走足身車辛辰辵邑酉釆里金長門阜隶隹雨靑非面革韋韭音頁風飛食首香馬骨高髟鬥鬯鬲鬼魚鳥鹵鹿麥麻黃黍黑黹黽鼎鼓鼠鼻齊齒龍龜龠')
@@ -16,7 +17,6 @@ export function label(row){
   if(row.glyph)return hex(row.char).slice(2)+'·'+(Array.from(row.char)[1].codePointAt(0)-0xe0100+17)
   return row.char ? hex(row.char) : 'H-'+row.id.slice(0,6).toUpperCase()}
 export const strokeText = n => n ? n+(n===1?' stroke':' strokes') : 'Unknown strokes'
-const normalize = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
 const aliases = new Set(operators.map(op => op.code))
 const order = r => (r.block===0 ? 0 : r.block===13? 2 : r.char?1:3)
 const byCode = (a,b) => a.cp-b.cp||Number(!!a.glyph)-Number(!!b.glyph)||(a.key<b.key?-1:a.key>b.key?1:0)
@@ -37,11 +37,11 @@ export function customRow(data, published=false){
   const image=typeof data.image==='string' && data.image.length<=500000 && /^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(data.image) ? data.image:''
   const ids=image&&!data.ids.trim()?'':serializeIDS(parseIDS(data.ids))
   const text = (s,n) => typeof s==='string'?s.trim().slice(0,n):''
-  return {char:'', id, strokes, radical, ids, alternatives:[], reading:text(data.reading,80), definition:text(data.definition,400), image, published}
+  return {char:'', id, strokes, radical, ids, alternatives:[], reading:text(data.pinyin||data.reading,120), definition:text(data.definition,900), notes:text(data.notes,2500), image, published}
 }
 export function toRecord(row){
-  const {id,strokes,radical,ids,reading,definition,image} = row
-  return {id,ids,strokes,radical,reading,definition,...(image?{image}:{})}
+  const {id,strokes,radical,ids,reading,definition,notes,image} = row
+  return {id,ids,strokes,radical,pinyin:reading,definition,notes,...(image?{image}:{})}
 }
 
 // A nested expression may name a component by its shape. For example,
@@ -153,6 +153,11 @@ export class Catalog {
     if(this.map.has(q))return [this.map.get(q)]
     if(this.map.has(q.toUpperCase()))return [this.map.get(q.toUpperCase())]
     if(this.rawForms.has(q))return [this.rawForms.get(q)]
+    const scalarPair=q.match(/^U\+([0-9a-f]{4,5})\s+U\+(E01[0-9a-f]{2})$/i)
+    if(scalarPair){
+      const c=String.fromCodePoint(parseInt(scalarPair[1],16),parseInt(scalarPair[2],16))
+      return this.map.has(c)?[this.map.get(c)]:[]
+    }
     if(/^z-/i.test(q))return this.all.filter(r=>r.zi&&r.zi.startsWith(q.toUpperCase()))
     const variation=q.match(/^(?:U\+)?([0-9a-f]{4,5})(?:[·:]|[- ]VS)(\d{2,3})$/i)
     if(variation){
@@ -183,17 +188,19 @@ export class Catalog {
       return this.all.filter(r=>contains(r.ids)||r.alternatives.some(contains))
     }
     // Normalize once on the first text search. Pinyin may have two readings.
-    this.textIndex ??= this.all.filter(r=>r.reading || r.definition).map(row=>({
-      row, reading:' '+normalize(row.reading)+' ', definition:row.definition.toLowerCase()
+    this.textIndex ??= this.all.filter(r=>r.reading || r.definition || r.notes || r.personal).map(row=>({
+      row, reading:' '+readingKey([row.reading,row.personal?.pinyin].filter(Boolean).join(' ')).replace(/[,;/，、]+/g,' ')+' ',
+      definition:[row.definition,row.notes,row.personal?.meaning,row.personal?.notes].filter(Boolean).join(' ').toLowerCase()
     }))
-    const text=normalize(q), word=' '+text+' '
+    const text=q.toLowerCase(), word=' '+readingKey(q)+' '
     return this.textIndex.filter(r=>r.reading.includes(word) || r.definition.includes(text)).map(r=>r.row)
   }
-  filter({query,tab,marks,block,strokes,radical,sort}){
+  filter({query,tab,marks,block,strokes,radical,sort,source}){
     let rows=this.search(query)
-    if(tab==='mine')rows=rows.filter(r=>r.id && (!r.published || r.owned))
+    if(tab==='mine')rows=rows.filter(r=>r.personal || (r.id && (!r.published || r.owned)))
     if(tab==='saved')rows=rows.filter(r=>marks.has(r.key))
     if(block!=='')rows=rows.filter(r=>r.block===+block)
+    if(source)rows=source==='lookup'?rows.filter(r=>!r.sources):rows.filter(r=>r.sources?.split('|').some(ref=>ref.startsWith(source+'-')))
     if(strokes!=='')rows=rows.filter(r=>r.strokes===+strokes)
     if(radical!=='')rows=rows.filter(r=>r.radical===+radical)
     return sort==='strokes'&&rows===this.all ? rows : rows.slice().sort(sorts[sort])

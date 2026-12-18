@@ -1,0 +1,42 @@
+# Han Index
+
+[Open Han Index](https://fleroxatin.github.io/han-index/) · [Try a mixed-script glyph](https://fleroxatin.github.io/han-index/?ids=RD%E5%B9%BFLRKO) · [Browse zi.tools forms](https://fleroxatin.github.io/han-index/?block=15)
+
+An English browser for Han ideographs, unencoded structures and written variants. The default order is total strokes, then radical, then the original CJK Unified Ideographs block first within ties. Unknown counts come last. The index contains 267,598 records before personal additions. The same shape can have several distinct records.
+
+| Collection | Records |
+| --- | ---: |
+| Unicode 18.0 unified and compatibility ideographs | 102,999 |
+| BabelStone Han private-use records | 4,736 |
+| Distinct zi.tools structure records | 130,221 |
+| Registered ideographic variation sequences | 29,642 |
+
+## Search and composition
+
+- Search for `明`, `U+660E`, `ming`, `bright`, `日月` or `LR日月`. Use `+木` to find structures containing 木. Type `WS2024-00003` or `MJ068101` for a source reference.
+- In **All blocks**, choose **zi.tools forms** or **IVD variants** to browse them separately. A label like `990A·22` denotes U+990A plus variation selector 22. Copying the glyph preserves both characters.
+- Choose a layout, or type a nested description like `RD广LRKO` or `UD木LR木木`. The **Aa** control sets the Han and letter typefaces separately. Use the palette for black or multicolor diagrams.
+- Select any glyph for its component diagram, English meanings when available, full record, related forms and PNG download. Shift-click a tile to insert it into the composer. Press `/` to search. Use the arrow keys to turn pages, or step through entries in the details window.
+
+## Add records
+
+Use **Add ideograph** for a new structure or an image. Add Pinyin, one English meaning per line, and notes. Both `ming2` and `míng` are accepted. Use **Add information** on an existing entry to keep your own Pinyin, meaning and notes on this browser. These annotations are private to the browser and searchable under **My ideographs**. Saving writes it to the browser's Han Index database and immediately includes it in search, stroke order and **My ideographs**. A new entry gets an H- identifier. It does not assign a Unicode code point.
+
+Personal entries and bookmarks are specific to the browser profile and site. Clearing site data can delete them. To make an entry available to everyone, open its details and choose **Publish to GitHub**. Review the generated JSON and commit it to `_data/entries/<id>.json` on main. Large image records need the **Copy record** button and a paste into the GitHub editor. Only authorized repository contributors can publish directly. GitHub Pages uses Jekyll to compile the shared entries into the site's own catalog. This process requires no tokens in the page and no external database.
+
+## Development
+
+Use Node.js 24. Run `npm start` at the repository root and visit [localhost](http://127.0.0.1:4186/). Run `npm test` to test the index and parser. No package installation is needed. Deploy from the main branch root using GitHub Pages with Jekyll enabled. Bump the catalog cache version in `database.js` after changing the imported data.
+
+## Sources and limits
+
+This is an independent implementation inspired by [zi.tools](https://zi.tools/). It covers the snapshots described below. Changes to the live database and records outside the imported sources are not automatically included. The composer approximates spacing and stroke combinations. Source images can be small. Only some records have definitions, readings and radicals.
+
+- [Unicode, BabelStone and IDS data](docs/data.md)
+- [English dictionary, CC-CEDICT via MDBG, CC BY-SA 4.0](docs/dictionary.md)
+- [zi.tools sources and estimates](docs/zi.md)
+- [Image provenance and coverage](docs/tiles.md)
+- [Variation sequence registry](docs/ivs.md)
+- [Fonts and licenses](docs/fonts.md)
+- [Composition syntax](docs/ids.md)
+- [Lucide icon license](docs/LICENSE-Lucide.txt)

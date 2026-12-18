@@ -63,7 +63,7 @@ async function collectPage(page) {
     let border=0
     for(let x=left;x<=right;x++)for(const y of [top,bottom])border+=!!(bits[y*8+(x>>3)] & (128>>(x&7)))
     for(let y=top+1;y<bottom;y++)for(const x of [left,right])border+=!!(bits[y*8+(x>>3)] & (128>>(x&7)))
-    Object.assign(row,{ink,w,h,border,bits,hash:createHash('sha256').update(bits).digest('hex'),index:offset+i})
+    Object.assign(row,{ink,w,h,border,bits,hash:createHash('sha256').update(bits).digest('hex')})
   }
 }
 let next=1
@@ -76,9 +76,6 @@ const repeated=[...groups.values()].filter(group=>group.length>1).sort((a,b)=>b.
 const framed=active.filter(r=>r.ink&&r.border>=2*(r.w+r.h)-8)
 console.log('matched',active.length,'empty',active.filter(r=>!r.ink).length,'unique hashes',groups.size,
   'repeated groups',repeated.length,'frames',framed.length)
-console.log('repeats',repeated.slice(0,15).map(group=>[group.length,group[0].ink,group.slice(0,3).map(r=>r.raw)]))
-console.log('frames',framed.slice(0,20).map(r=>[r.raw,r.ink,r.w,r.h]))
-console.log('smallest',active.filter(r=>r.ink).sort((a,b)=>a.ink-b.ink).slice(0,12).map(r=>[r.raw,r.ink,r.w,r.h]))
 
 function chunk(tag,data) {
   const result=Buffer.alloc(12+data.length)
@@ -128,7 +125,3 @@ for(let i=0;i<unique.length;i+=256){
 const lookup=gzipSync(manifest.join('\n'),{level:9})
 await writeFile(new URL('index.bin',dest),lookup)
 console.log('unique',unique.length,'sheets',Math.ceil(unique.length/256),'PNG',bytes,'manifest',lookup.length)
-for(const i of [0,1,2,128*256,378*256,unique.length-1]) {
-  const row=unique[i]
-  console.log(row.raw,'source',Math.floor(row.index/256)+1, row.index%256, 'dest',Math.floor(i/256),i%256)
-}

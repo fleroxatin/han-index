@@ -1,4 +1,5 @@
 // The manifest is ordered by sheet and row. Images are fetched only when used.
+import {getResource} from '../data/fetch.js'
 let pending
 export async function loadTiles() {
   if (pending) return pending
@@ -10,7 +11,7 @@ export async function loadTiles() {
 }
 
 async function readTiles() {
-  const response = await fetch(new URL('./index.bin', import.meta.url))
+  const response = await getResource(new URL('./index.bin', import.meta.url))
   if (!response.ok) throw new Error(`Could not load glyph tiles (HTTP ${response.status}).`)
   const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
   const manifest = (await new Response(stream).text()).split('\n')
