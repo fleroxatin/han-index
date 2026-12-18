@@ -207,3 +207,20 @@ test('invalid custom metadata and malformed compositions are rejected', () => {
   }
   assert.ok(!customRow({...record, image:'data:image/svg+xml,<svg/>'}).image)
 })
+test('groups create custom blocks and survive edits and shared JSON',()=>{
+  const db=new Catalog([catalog.map.get('一')])
+  const first=customRow({...record,group:'  East    River '})
+  const second=customRow({...record,id:'dc'.repeat(16),group:'East River'},true)
+  db.add(first);db.add(second)
+  assert.deepEqual([...db.groups().values()],['East River'])
+  assert.equal(customRow(toRecord(first)).group,'East River')
+  const args={query:'',tab:'all',block:'group:east river',strokes:'',radical:'',sort:'strokes'}
+  assert.equal(db.filter(args).length,2)
+  db.add(customRow({...record,group:'西'}))
+  assert.deepEqual(db.filter(args),[second])
+  db.remove(second)
+  assert.deepEqual([...db.groups().values()],['西'])
+  db.add(customRow({...record,group:' '}))
+  assert.equal(db.groups().size,0)
+  assert.ok(!('group' in toRecord(customRow(record))))
+})

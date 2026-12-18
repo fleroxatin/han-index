@@ -422,3 +422,4 @@ dialog.wide{width:min(1120px,95vw);max-height:92dvh}
 .glyph-status{font-family:system-ui,sans-serif;color:var(--muted);font-size:.55em}
 .aliases>summary{cursor:pointer}
 .aliases p{margin:.45em 0}
+.profile .custom-block{white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;text-align:right}

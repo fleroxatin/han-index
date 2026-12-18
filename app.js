@@ -1,9 +1,9 @@
 import {getTile,getOutline,outlineKey,outlineSvg,outlineCanvas,fontCanvas,outlineSource} from './outlines.js?v=5'
 import {normalizeZi} from './zi-notation.js'
 import {toneMarks} from './pinyin.js'
-import {recordView} from './record.js?v=4'
-import {loadIndex,save,remove,saveInformation} from './database.js?v=4'
-import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex} from './catalog.js?v=4'
+import {recordView} from './record.js?v=6'
+import {loadIndex,save,remove,saveInformation} from './database.js?v=6'
+import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex,groupKey} from './catalog.js?v=6'
 import {setGlyphStyle,operators,parseIDS,serializeIDS,resolveIDS,renderIDS,renderIDSCanvas,leaves,setDecomposer} from './ids.js'
 import {layoutIcon} from './layout-icons.js'
 
@@ -306,12 +306,12 @@ function page(number,scroll=true){
   const frag=document.createDocumentFragment()
   for(const row of results.slice(start,end)){
     const cell=button('',e=>e.shiftKey&&(row.char||row.ids)?insert(row.char||row.raw||row.ids):details(row),'','cell')
-    cell.title=[label(row),strokeText(row.strokes),row.definition].filter(Boolean).join(' · ')
+    cell.title=[label(row),strokeText(row.strokes),row.group,row.definition].filter(Boolean).join(' · ')
     cell.setAttribute('aria-label',[row.char||row.ids,cell.title].join(' '))
     cell.append(glyph(row),el('span','code',label(row)))
     if(state.view==='list'){
       cell.append(el('span','desc',[row.reading,row.definition||row.raw||row.sources||row.ids].filter(Boolean).join(' · ')||'—'),
-        el('span','small strokecol',strokeText(row.strokes)),el('span','small desc blockname',blocks[row.block][2]))
+        el('span','small strokecol',strokeText(row.strokes)),el('span','small desc blockname',row.group||blocks[row.block][2]))
     }
     if(state.marks.has(row.key))cell.append(icon('Bookmark'))
     frag.append(cell)
@@ -351,7 +351,23 @@ $('#setSelect').onchange=e=>{state.source=e.target.value;refresh()}
 for(const id of ['block','strokes','sort']){
   $('#'+id).onchange=e=>{state[id]=e.target.value;refresh()}
 }
+const customBlocks=el('optgroup')
+customBlocks.label='Custom blocks'
+let groups=new Map()
+function openGroup(name){
+  modal.close()
+  setTab('all',false)
+  state.block=groupKey(name)
+  state.query=search.value=state.strokes=state.radical=state.source=''
+  refresh()
+}
 function updateStrokes(){
+  groups=catalog.groups()
+  customBlocks.remove()
+  customBlocks.replaceChildren()
+  for(const [id,name] of groups)customBlocks.append(new Option(name,id))
+  if(groups.size)$('#block').insertBefore(customBlocks,$('#block').options[1])
+  if(state.block.startsWith('group:')&&!groups.has(state.block))state.block=''
   const select=$('#strokes')
   select.length=1
   const values=new Set(catalog.all.map(r=>r.strokes))
@@ -551,7 +567,7 @@ function details(row,push=true){
   turn.append(prev,el('span','small',fmt(pos+1)+' / '+fmt(list.length)),next)
   $('#close').before(turn)
   recordView({row,dlg,extraSources,catalog,el,button,glyph,anchor,starred:state.marks.has(row.key),mark,details,copy,png,insert,useExpression,navigate,
-    publish,deleteEntry,editInfo,writable})
+    publish,deleteEntry,editInfo,writable,openGroup})
 }
 function editInfo(row){
   if(row.id&&!row.published){addEntry(row.ids,row);return}
@@ -592,6 +608,7 @@ function addEntry(initial='',existing=null){
   const form=el('form')
   form.innerHTML='<div class="formPreview"><div class="glyph" id="creation"></div><label>Composition (IDS)<input name="ids" maxlength="2048" placeholder="RD广LRKO" spellcheck="false"></label></div>'+
     '<div class="fields"><label>Stroke count<input name="strokes" required min="1" max="999" type="number" placeholder="Enter count"></label><label>Radical<select name="radical"><option value="0">Unspecified</option></select></label></div>'+
+    '<label>Group<input name="group" list="groupNames" maxlength="80" autocomplete="off" placeholder="Choose or type a custom block"><datalist id="groupNames"></datalist><span class="note">New names appear under Custom blocks in All blocks when you save.</span></label>'+
     '<label>Pinyin (optional)<input name="reading" maxlength="120" placeholder="míng or ming2" autocomplete="off"><span class="note" id="tonePreview"></span></label>'+
     '<label>Meaning (optional)<textarea name="definition" maxlength="900" rows="2" placeholder="One meaning per line"></textarea></label>'+
     '<label>Notes (optional)<textarea name="notes" maxlength="2500" rows="3" placeholder="Examples, usage or sources"></textarea></label>'+
@@ -603,6 +620,8 @@ function addEntry(initial='',existing=null){
   radicals.forEach((r,i)=>radical.add(new Option((i+1)+' · '+r,i+1)))
   const preview=$('#creation'),err=form.querySelector('.error')
   let image=existing?.image||'',userCount=!!existing
+  for(const name of groups.values())$('#groupNames').append(new Option(name,name))
+  form.elements.group.value=existing?.group??groups.get(state.block)??''
   ids.value=initial
   strokes.value=existing?.strokes||''
   radical.value=existing?.radical||'0'
@@ -665,6 +684,7 @@ function addEntry(initial='',existing=null){
       const parsed=ids.value.trim()?parseIDS(ids.value):null
       if(parsed)resolveIDS(parsed)
       const row=customRow({id:existing?.id||crypto.randomUUID().replaceAll('-',''),ids:ids.value,
+        group:groups.get(groupKey(form.elements.group.value))||form.elements.group.value,
         radical:+radical.value,strokes:+strokes.value,definition:definition.value,pinyin:toneMarks(reading.value),notes:form.elements.notes.value,image})
       if(!image&&!parsed.children.length)throw Error('Use a layout and components, or attach a glyph image.')
       const dupe=parsed&&catalog.matches(parsed).find(r=>r.id && r.id!==row.id && r.image===row.image)
@@ -673,7 +693,8 @@ function addEntry(initial='',existing=null){
       await save(row)
       catalog.add(row)
       updateStrokes()
-      setTab('mine')
+      if(row.group)openGroup(row.group)
+      else setTab('mine')
       compose()
       details(row)
       toast(existing?'Changes saved':'Added to the index')
@@ -710,7 +731,7 @@ function publish(row){
   const params=new URLSearchParams({filename})
   if(json.length<1400)params.set('value',json)
   const url=repo+'/new/main?'+params
-  dlg.append(el('p','','This makes your glyph, Pinyin, meanings and notes public. GitHub will ask you to review the new entry. Commit it to main to include it in the next site build. Only repository maintainers can publish directly.'))
+  dlg.append(el('p','','This makes your glyph, group name, Pinyin, meanings and notes public. GitHub will ask you to review the new entry. Commit it to main to include it in the next site build. Only repository maintainers can publish directly.'))
   dlg.append(el('p','note','Check the filename and contents before committing. If the editor is blank, paste the record below.'))
   const field=el('textarea')
   field.readOnly=true;field.rows=5;field.value=json
@@ -731,6 +752,7 @@ $('#help').onclick=()=>{
     section('Compose','Put each layout before its parts. LR日月 places 日 left of 月. UD木LR木木 nests two layouts. Try RD广LRKO for letters inside 广. Select text and choose a layout to wrap it. Use a backslash before a letter to keep a two-letter code literal.'),
     section('Reuse a glyph','Open any entry to copy its character, save a PNG, bookmark it or insert it into the composer. Shift-click a tile to insert it immediately. The palette changes the colors of custom compositions. Exact matches show the original glyph.'),
     section('Pinyin and meanings','Enter marked Pinyin such as míng or numbered Pinyin such as ming2. Give each meaning its own line. Add information on any record to save your own reading, meaning or notes on this browser.'),
+    section('Custom blocks','Type a Group name when creating or editing an ideograph. It appears in All blocks under Custom blocks. Select that block before adding another entry to fill in the group automatically. Clear Group to remove a glyph from its block.'),
     section('Add your own','New entries live in the same browser database as the full index. Clearing site data deletes personal entries and bookmarks. Publish a record from its detail view to share it across devices. A custom glyph copies as its IDS and does not receive an official Unicode assignment.'),
     section('Glyphs','The index loads original outlines from zi.tools for visible public entries and caches them in this browser. It uses bundled fonts and source images when needed. Search text, custom entries and notes stay on your device. New designs use KAGE to draw Han strokes and choose forms for their position. Try LR广纟 and LR纟广 to compare the final stroke of 纟. Private-use shapes are specific to BabelStone Han PUA 1.473. Their stroke counts are estimates.'))
   dlg.append(anchor('All layout codes and examples ↗',repo+'/blob/main/docs/ids.md'))

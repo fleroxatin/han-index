@@ -24,6 +24,10 @@ Use **Add ideograph** for a new structure or an image. Add Pinyin, one English m
 
 Personal entries and bookmarks are specific to the browser profile and site. Clearing site data can delete them. To make an entry available to everyone, open its details and choose **Publish to GitHub**. Review the generated JSON and commit it to `_data/entries/<id>.json` on main. Large image records need the **Copy record** button and a paste into the GitHub editor. Only authorized repository contributors can publish directly. GitHub Pages uses Jekyll to compile the shared entries into the site's own catalog. This process requires no tokens in the page and no external database.
 
+### Custom blocks
+
+Enter a **Group** when adding or editing an ideograph. Saving a new name creates a custom block in **All blocks**. Select an existing block to browse it or add another member with the same group prefilled. Names ignore case, extra spaces and Unicode normalization differences. Clear the field to ungroup a record. A block disappears when its last entry leaves. Publishing an entry also publishes its group name.
+
 ## Development
 
 Use Node.js 24. Run `npm start` at the repository root and visit [localhost](http://127.0.0.1:4186/). Run `npm test` to test the index and parser. No package installation is needed. Deploy from the main branch root using GitHub Pages with Jekyll enabled. Bump the catalog cache version in `database.js` after changing the imported data.

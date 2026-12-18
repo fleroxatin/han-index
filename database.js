@@ -1,7 +1,7 @@
 import {getResource} from './data/fetch.js'
 import {loadForms,expandForms} from './data/forms.js?v=2'
 import {loadData} from './data/load.js?v=2'
-import {customRow,toRecord} from './catalog.js?v=4'
+import {customRow,toRecord} from './catalog.js?v=6'
 
 const version='unihan-18.0-pua-1.473-zi-1'
 const storeName='ideographs'

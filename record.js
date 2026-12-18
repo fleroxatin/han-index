@@ -1,4 +1,4 @@
-import {label,blocks,radicals,hex} from './catalog.js?v=4'
+import {label,blocks,radicals,hex} from './catalog.js?v=6'
 import {operators,parseIDS,serializeIDS,renderIDS} from './ids.js'
 import {loadReadings,loadVariants} from './data/load.js?v=2'
 import {loadDictionary} from './data/dictionary.js'
@@ -7,7 +7,7 @@ import {toneMarks} from './pinyin.js'
 const sections=['Structure','Meaning','Readings','Related forms','Notes','References']
 export function recordView(context){
   const {row,dlg,extraSources,catalog,el,button,glyph,anchor,starred,mark,details,copy,png,insert,
-    useExpression,navigate,publish,deleteEntry,editInfo,writable}=context
+    useExpression,navigate,publish,deleteEntry,editInfo,writable,openGroup}=context
   const left=el('div','profile'),middle=el('div','article'),links=el('div','outline')
   const panels={}
   for(const title of sections){
@@ -64,7 +64,8 @@ export function recordView(context){
   const facts=el('div','facts')
   field(facts,'Strokes',row.strokes?String(row.strokes)+(row.zi||row.block===13?' (est.)':''):'Unknown')
   if(row.radical)field(facts,'Radical',radicals[row.radical-1]+' · '+row.radical)
-  field(facts,'Collection',blocks[row.block][2])
+  if(row.group)field(facts,'Group',button(row.group,()=>openGroup(row.group),'','link custom-block'))
+  else field(facts,'Collection',blocks[row.block][2])
   left.append(facts)
   const edit=button(row.id&&!row.published?'Edit ideograph':row.personal?'Edit information':'Add information',()=>editInfo(row),'PenLine')
   edit.disabled=!writable

@@ -28,8 +28,12 @@ export const sorts = {
   strokes:(a,b) => byCount(a,b)||byRadical(a,b)||byBlock(a,b),
   radical:(a,b) => byRadical(a,b)||byCount(a,b)||byBlock(a,b),
   unicode:byCode,
-  block:(a,b) => a.block-b.block||byCode(a,b)
+  block:(a,b) => a.block-b.block||(a.group||'').localeCompare(b.group||'')||byCode(a,b)
 }
+export function groupName(value){
+  return typeof value==='string'?value.normalize('NFC').trim().replace(/\s+/gu,' ').slice(0,80):''
+}
+export const groupKey=value=>'group:'+groupName(value).toLowerCase()
 export function customRow(data, published=false){
   if(!data || !/^[a-f0-9]{32}$/.test(data.id) || typeof data.ids!=='string') throw Error('Invalid entry.')
   const {id,strokes,radical}=data
@@ -38,11 +42,11 @@ export function customRow(data, published=false){
   const image=typeof data.image==='string' && data.image.length<=2200000 && /^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(data.image) ? data.image:''
   const ids=image&&!data.ids.trim()?'':serializeIDS(parseIDS(data.ids))
   const text = (s,n) => typeof s==='string'?s.trim().slice(0,n):''
-  return {char:'', id, strokes, radical, ids, alternatives:[], reading:text(data.pinyin||data.reading,120), definition:text(data.definition,900), notes:text(data.notes,2500), image, published}
+  return {char:'', id, strokes, radical, ids, group:groupName(data.group), alternatives:[], reading:text(data.pinyin||data.reading,120), definition:text(data.definition,900), notes:text(data.notes,2500), image, published}
 }
 export function toRecord(row){
   const {id,strokes,radical,ids,reading,definition,notes,image} = row
-  return {id,ids,strokes,radical,pinyin:reading,definition,notes,...(image?{image}:{})}
+  return {id,ids,strokes,radical,pinyin:reading,definition,notes,...(row.group?{group:row.group}:{}),...(image?{image}:{})}
 }
 
 // A nested expression may name a component by its shape. For example,
@@ -101,6 +105,11 @@ export class Catalog {
       ;(target.aliases??=[]).push({label:label(row),sources:row.sources})
     }
     this.all.sort(sorts.strokes)
+  }
+  groups(){
+    const groups=new Map()
+    for(const row of this.all)if(row.id&&row.group)groups.set(groupKey(row.group),row.group)
+    return new Map([...groups].sort((a,b)=>a[1].localeCompare(b[1])))
   }
   lookup(key){
     return this.map.get(this.aliases.get(key)||key)
@@ -221,7 +230,8 @@ export class Catalog {
     let rows=this.search(query)
     if(tab==='mine')rows=rows.filter(r=>r.personal || (r.id && (!r.published || r.owned)))
     if(tab==='saved')rows=rows.filter(r=>marks.has(r.key))
-    if(block!=='')rows=rows.filter(r=>r.block===+block)
+    if(String(block).startsWith('group:'))rows=rows.filter(r=>r.group&&groupKey(r.group)===block)
+    else if(block!=='')rows=rows.filter(r=>r.block===+block)
     if(source)rows=source==='lookup'?rows.filter(r=>!r.sources):rows.filter(r=>r.sources?.split('|').some(ref=>ref.startsWith(source+'-')))
     if(strokes!=='')rows=rows.filter(r=>r.strokes===+strokes)
     if(radical!=='')rows=rows.filter(r=>r.radical===+radical)
