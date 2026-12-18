@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#faf9f7">
+<meta name="description" content="Browse CJK ideographs by strokes, radical or Unicode block. Search by meaning, reading and structure, and compose your own glyphs.">
+<title>Han Index · CJK ideographs</title>
+<link rel="icon" href="seal.svg">
+<link rel="preload" href="fonts/han-00-24284740.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="fonts/song/song.css">
+<link rel="stylesheet" href="fonts/ivs/ivs.css">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="./"><img src="seal.svg" width="34" height="34" alt="">Han Index</a>
+<nav aria-label="Main">
+<button data-tab="all" aria-current="page"><i data-i="LayoutGrid"></i>Browse</button>
+<button data-tab="saved"><i data-i="Bookmark"></i>Bookmarks</button>
+<button data-tab="mine"><i data-i="BookOpen"></i>My ideographs</button>
+<button data-tab="compose" id="mobileComposer"><i data-i="Columns2"></i>Compose</button>
+</nav>
+<div class="right flex"><button id="help" class="flat"><i data-i="CircleHelp"></i><span>Help</span></button>
+<button class="primary" id="add"><i data-i="Plus"></i>Add ideograph</button></div>
+</div></header>
+<main class="wrap workspace">
+<section class="browser" aria-label="Catalog">
+<div class="row titlebar">
+<div class="flex"><h1 id="heading">All ideographs</h1><span id="count" aria-live="polite"></span></div>
+<div class="toggle" aria-label="Display">
+<button data-view="grid" class="icon" title="Grid view" aria-label="Grid view" aria-pressed="true"><i data-i="Grid2x2"></i></button>
+<button data-view="list" class="icon" title="List view" aria-label="List view" aria-pressed="false"><i data-i="List"></i></button>
+</div></div>
+<div class="search field"><i data-i="Search"></i>
+<input type="search" id="search" placeholder="Search by character, Unicode, meaning or composition" aria-label="Search the index" autocomplete="off" spellcheck="false" maxlength="256">
+<kbd>/</kbd><button id="clear" class="icon" title="Clear search" aria-label="Clear search" hidden><i data-i="X"></i></button>
+</div>
+<div class="filters row">
+<div class="flex">
+<label class="select"><i data-i="Layers"></i><span>All blocks</span><select id="block" aria-label="Unicode block"><option value="">All blocks</option></select><i data-i="ChevronDown"></i></label>
+<label class="select"><i data-i="Brush"></i><span>Strokes</span><select id="strokes" aria-label="Stroke count"><option value="">Strokes</option></select><i data-i="ChevronDown"></i></label>
+<button id="radical" class="select" aria-haspopup="dialog"><i data-i="Component"></i><span>Radicals</span><i data-i="ChevronDown"></i></button>
+</div>
+<label class="select order"><i data-i="ArrowDownWideNarrow"></i><span>Stroke count</span><select id="sort" aria-label="Sort by"><option value="strokes">Stroke count</option><option value="radical">Radical</option><option value="unicode">Unicode</option><option value="block">Block</option></select><i data-i="ChevronDown"></i></label>
+</div>
+<div id="response" class="row" hidden><span></span><button class="link" id="reset">Clear filters</button></div>
+<div class="results" id="results" aria-label="Ideographs"><div class="empty" id="loading">Loading the index…</div></div>
+<div class="pager row" id="pager" hidden>
+<span id="range"></span>
+<div class="flex">
+<button class="icon" id="first" title="First page" aria-label="First page"><i data-i="ChevronsLeft"></i></button>
+<button class="icon" id="prev" aria-label="Previous page" title="Previous page"><i data-i="ChevronLeft"></i></button>
+<label class="flex"><input aria-label="Page number" id="page" inputmode="numeric" value="1" maxlength="6"> <span id="pages"></span></label>
+<button class="icon" id="next" title="Next page" aria-label="Next page"><i data-i="ChevronRight"></i></button>
+<button class="icon" id="last" title="Last page" aria-label="Last page"><i data-i="ChevronsRight"></i></button></div>
+</div>
+</section>
+<aside class="composer" aria-label="Glyph composer">
+<div class="row cap"><h2><i data-i="Columns2"></i>Glyph composer</h2>
+<div class="flex tight"><button class="icon" id="resetIds" title="Reset example" aria-label="Reset example"><i data-i="RotateCcw"></i></button><button class="icon" id="expand" title="Expand composer" aria-label="Expand composer"><i data-i="Maximize2"></i></button></div></div>
+<div class="stage">
+<div class="practice"><div id="drawing"></div></div>
+<div class="tools"><button id="typeface" class="icon" title="Glyph typefaces" aria-label="Glyph typefaces">Aa</button><button class="icon" id="guides" title="Toggle guidelines" aria-label="Toggle guidelines" aria-pressed="true"><i data-i="Grid3x3"></i></button><button id="colors" class="icon" title="Color components" aria-pressed="true" aria-label="Color components"><i data-i="Palette"></i></button></div>
+</div>
+<div class="row matchrow"><div id="match" aria-live="polite"></div>
+<div class="flex tight"><button class="icon" id="copychar" title="Copy character" aria-label="Copy character"><i data-i="Copy"></i></button><button class="icon" id="png" title="Download PNG" aria-label="Download PNG"><i data-i="Download"></i></button>
+<button class="icon" id="saveMark" title="Bookmark" aria-label="Bookmark"><i data-i="Bookmark"></i></button></div></div>
+<div class="editor">
+<div class="field"><label for="expr" title="Ideographic Description Sequence">IDS</label><input id="expr" maxlength="2048" aria-label="Composition" placeholder="LR日月 or ⿰日月" spellcheck="false" autocomplete="off" value="LR日月">
+<button class="icon" id="clearIds" title="Clear composition" aria-label="Clear composition"><i data-i="X"></i></button></div>
+<div id="notice" aria-live="polite" hidden></div>
+<div class="row subhead"><span>Layouts</span><button class="link" id="examples">Examples<i data-i="ChevronDown"></i></button></div>
+<div id="operators"></div>
+<div class="flex bottom"><button id="parts"><i data-i="Blocks"></i>Components</button><button id="find"><i data-i="Search"></i>Find matches</button></div>
+</div>
+</aside>
+</main>
+<footer class="wrap row"><span>Unicode 18.0</span><button class="flat" id="sources">Data sources</button><a href="https://github.com/fleroxatin/han-index" target="_blank" rel="noopener">GitHub<i data-i="ArrowUpRight"></i></a></footer>
+<dialog id="modal" aria-labelledby="dialogTitle"><div class="row cap"><h2 id="dialogTitle"></h2><button id="close" class="icon" aria-label="Close"><i data-i="X"></i></button></div><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Enable JavaScript to search the index and compose glyphs.</noscript>
+</body></html>
+

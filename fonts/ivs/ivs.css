@@ -1,0 +1,161 @@
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f0000-2a9b13db.woff2') format('woff2');
+  unicode-range: U+F0000-F09E4;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f09e5-b320fa61.woff2') format('woff2');
+  unicode-range: U+F09E5-F11B4;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f11b5-e22356dd.woff2') format('woff2');
+  unicode-range: U+F11B5-F1894;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f1895-311f4f3a.woff2') format('woff2');
+  unicode-range: U+F1895-F1EFF;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f1f00-6aaabb3b.woff2') format('woff2');
+  unicode-range: U+F1F00-F2543;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f2544-6c498932.woff2') format('woff2');
+  unicode-range: U+F2544-F2AF9;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f2afa-a9133f18.woff2') format('woff2');
+  unicode-range: U+F2AFA-F30E7;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f30e8-d442deaf.woff2') format('woff2');
+  unicode-range: U+F30E8-F365F;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f3660-7e8b3cee.woff2') format('woff2');
+  unicode-range: U+F3660-F3B8D;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f3b8e-20a27404.woff2') format('woff2');
+  unicode-range: U+F3B8E-F40E5;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f40e6-a3b39fd6.woff2') format('woff2');
+  unicode-range: U+F40E6-F45DB;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f45dc-d7e759f4.woff2') format('woff2');
+  unicode-range: U+F45DC-F4AAC;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f4aad-5d3eeaaa.woff2') format('woff2');
+  unicode-range: U+F4AAD-F4F4A;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f4f4b-dc970482.woff2') format('woff2');
+  unicode-range: U+F4F4B-F5405;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f5406-539ac5a8.woff2') format('woff2');
+  unicode-range: U+F5406-F584E;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f584f-311c72b8.woff2') format('woff2');
+  unicode-range: U+F584F-F5CB9;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f5cba-14de11fc.woff2') format('woff2');
+  unicode-range: U+F5CBA-F60DE;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f60df-39c052ad.woff2') format('woff2');
+  unicode-range: U+F60DF-F6500;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f6501-cb9da910.woff2') format('woff2');
+  unicode-range: U+F6501-F68F4;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f68f5-52623a57.woff2') format('woff2');
+  unicode-range: U+F68F5-F6C97;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f6c98-b56168c9.woff2') format('woff2');
+  unicode-range: U+F6C98-F702D;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f702e-06463791.woff2') format('woff2');
+  unicode-range: U+F702E-F737C;
+}
+@font-face {
+  font-family: 'HanIVS';
+  font-weight: 400;
+  font-display: swap;
+  src: url('ivs-f737d-8979ba3d.woff2') format('woff2');
+  unicode-range: U+F737D-F73C9;
+}

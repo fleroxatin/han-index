@@ -1,0 +1,11 @@
+title: Han Index
+exclude:
+  - scripts
+  - tests
+  - package.json
+  - README.md
+  - node_modules
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - .gitignore
