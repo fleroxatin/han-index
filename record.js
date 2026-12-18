@@ -1,4 +1,4 @@
-import {label,blocks,radicals,hex} from './catalog.js?v=2'
+import {label,blocks,radicals,hex} from './catalog.js?v=4'
 import {operators,parseIDS,serializeIDS,renderIDS} from './ids.js'
 import {loadReadings,loadVariants} from './data/load.js?v=2'
 import {loadDictionary} from './data/dictionary.js'
@@ -6,7 +6,7 @@ import {toneMarks} from './pinyin.js'
 
 const sections=['Structure','Meaning','Readings','Related forms','Notes','References']
 export function recordView(context){
-  const {row,dlg,extraSources,catalog,el,button,glyph,tileOf,anchor,starred,mark,details,copy,png,insert,
+  const {row,dlg,extraSources,catalog,el,button,glyph,anchor,starred,mark,details,copy,png,insert,
     useExpression,navigate,publish,deleteEntry,editInfo,writable}=context
   const left=el('div','profile'),middle=el('div','article'),links=el('div','outline')
   const panels={}
@@ -40,7 +40,7 @@ export function recordView(context){
   const mainGlyph=glyph(row)
   mainGlyph.classList.add('detailGlyph')
   const base=(row.glyph?catalog.map.get(row.related):row.unified?catalog.map.get(row.unified.char):null)||row
-  const roman=el('div','roman',row.personal?.pinyin||base.reading)
+  const roman=el('div','roman',row.personal?.pinyin||base.reading||row.zhuang)
   const text=row.char||row.raw||row.ids||label(row)
   const actions=el('div','profile-actions')
   for(const [name,fn,symbol] of [
@@ -89,14 +89,16 @@ export function recordView(context){
     const branch=el('div','branches')
     for(const child of tree.children){
       const value=serializeIDS(child)
-      const target=child.children.length?catalog.matches(child)[0]:catalog.map.get(child.value)
+      const target=child.children.length?catalog.matches(child)[0]:catalog.lookup(child.value)
       const piece=el('div','branch')
       const control=target?partButton(target):button(value,()=>useExpression(value))
       if(!target){
         control.title='Open component in composer'
-        const sample=el('span','glyph')
-        sample.append(renderIDS(child))
-        control.replaceChildren(sample)
+        if(row.id){
+          const sample=el('span','glyph')
+          sample.append(renderIDS(child))
+          control.replaceChildren(sample)
+        }
         control.setAttribute('aria-label',value)
       }
       piece.append(control)
@@ -106,12 +108,16 @@ export function recordView(context){
         const sub=el('div','subparts')
         for(const item of child.children){
           const id=serializeIDS(item)
-          const subtarget=catalog.map.get(id)
+          const subtarget=catalog.lookup(id)||catalog.structures.get(id)?.[0]
           if(subtarget)sub.append(partButton(subtarget))
           else {
             const small=button('',()=>useExpression(id))
-            const s=el('span','glyph')
-            s.append(renderIDS(item));small.append(s);small.title=id
+            if(row.id){
+              const s=el('span','glyph')
+              s.append(renderIDS(item))
+              small.append(s)
+            }else small.textContent=id
+            small.title=id
             sub.append(small)
           }
         }
@@ -125,17 +131,19 @@ export function recordView(context){
   if(sequence){
     const list=el('div','ribbon sequences')
     for(const current of [sequence,...(row.alternatives||[])]){
-      const b=button(current,()=>useExpression(current))
+      const b=button(current,()=>useExpression(current,true,row))
       b.title='Open in composer'
       list.append(b)
     }
     structure.append(list)
-    try{makeParts(parseIDS(row.ids||base.ids))}catch{}
+    if(row.zi&&row.raw!==row.ids){
+      structure.append(el('p','note','The source uses special stroke notation. The original description is shown above.'))
+    }else try{makeParts(parseIDS(row.ids||base.ids))}catch{}
   }else structure.append(el('p','note','No component breakdown is recorded.'))
   const tools=el('div','inline-tools')
   if(sequence||row.char){
-    tools.append(button('Compose',()=>useExpression(sequence||row.char),'Columns2','link'),
-      button('Insert',()=>insert(row.char||row.ids),'Plus','link'))
+    tools.append(button('Compose',()=>useExpression(sequence||row.char,true,row),'Columns2','link'),
+      button('Insert',()=>insert(row.char||row.raw||row.ids),'Plus','link'))
     if(row.char&&sequence)tools.append(button('Copy IDS',()=>copy(sequence),'Copy','link'))
     if(row.char)tools.append(button('Contains '+base.char,()=>navigate('+'+base.char),'Search','link'))
     structure.append(tools)
@@ -166,6 +174,7 @@ export function recordView(context){
   }
   if(row.personal?.pinyin)field(readings,'My Pinyin',row.personal.pinyin)
   if(base.reading)field(readings,'Pinyin',toneMarks(base.reading))
+  if(row.zhuang)field(readings,'Zhuang',row.zhuang)
   function prompt(panel,text){
     const b=button(text,()=>editInfo(row),'Plus','link')
     b.disabled=!writable
@@ -245,9 +254,27 @@ export function recordView(context){
     }).catch(()=>{})
   }
   if(row.ids)family('Same structure',(catalog.structures.get(row.ids)||[]).filter(r=>r!==row))
+  const source=el('span')
+  function updateSource(){
+    source.textContent=mainGlyph.dataset.source
+    const svg=mainGlyph.querySelector('svg path')?.ownerSVGElement
+    if(svg){
+      const link=el('a','vector-download','Download SVG')
+      link.download=label(row)+'.svg'
+      link.href='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))
+      source.append(' · ',link)
+    }
+  }
+  field(refs,'Rendering',source)
+  mainGlyph.addEventListener('glyphsource',updateSource)
+  updateSource()
+  if(row.aliases){
+    const aliases=el('details','aliases')
+    aliases.append(el('summary','',row.aliases.length===1?'1 matching variant':row.aliases.length+' matching variants'))
+    for(const alias of row.aliases)aliases.append(el('p','note',alias.label+' · '+alias.sources))
+    field(refs,'Also indexed as',aliases)
+  }
   if(row.zi){
-    field(refs,'Rendering',tileOf(row)?'Source image · 64 px':row.raw===row.ids?'Composed from IDS':'Approximate composition')
-    if(row.raw!==row.ids)field(refs,'Drawing IDS',row.ids)
     if(row.sources){
       const links=el('div','ribbon')
       for(const ref of row.sources.split('|')){
@@ -264,7 +291,6 @@ export function recordView(context){
     field(refs,'Registry',row.sources)
   }else if(row.char)field(refs,'Code point',hex(row.char))
   if(row.block===13)field(refs,'Source',anchor('BabelStone Han PUA 1.473','https://www.babelstone.co.uk/Fonts/PUA.html#U_'+row.cp.toString(16).toUpperCase()))
-  if(row.drawFromIDS)field(refs,'Rendering','Reconstructed from components')
   if(row.id)field(refs,'Storage',row.published?'Shared index':'This browser')
   if(row.char||row.zi){
     const relatedLinks=el('div','inline-tools')

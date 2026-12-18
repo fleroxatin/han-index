@@ -2,20 +2,20 @@
 
 [Open Han Index](https://fleroxatin.github.io/han-index/) · [Try a mixed-script glyph](https://fleroxatin.github.io/han-index/?ids=RD%E5%B9%BFLRKO) · [Browse zi.tools forms](https://fleroxatin.github.io/han-index/?block=15)
 
-An English browser for Han ideographs, unencoded structures and written variants. The default order is total strokes, then radical, then the original CJK Unified Ideographs block first within ties. Unknown counts come last. The index contains 267,598 records before personal additions. The same shape can have several distinct records.
+An English browser for Han ideographs, unencoded structures and written variants. The default order is total strokes, then radical, then the original CJK Unified Ideographs block first within ties. Unknown counts come last. The index shows 247,751 entries before personal additions. Another 19,847 registered variants share entries with matching shapes. Their identifiers remain searchable.
 
 | Collection | Records |
 | --- | ---: |
 | Unicode 18.0 unified and compatibility ideographs | 102,999 |
 | BabelStone Han private-use records | 4,736 |
 | Distinct zi.tools structure records | 130,221 |
-| Registered ideographic variation sequences | 29,642 |
+| Registered variants shown separately | 9,795 |
 
 ## Search and composition
 
 - Search for `明`, `U+660E`, `ming`, `bright`, `日月` or `LR日月`. Use `+木` to find structures containing 木. Type `WS2024-00003` or `MJ068101` for a source reference.
-- In **All blocks**, choose **zi.tools forms** or **IVD variants** to browse them separately. A label like `990A·22` denotes U+990A plus variation selector 22. Copying the glyph preserves both characters.
-- Choose a layout, or type a nested description like `RD广LRKO` or `UD木LR木木`. The **Aa** control sets the Han and letter typefaces separately. Use the palette for black or multicolor diagrams.
+- In **All blocks**, choose **zi.tools forms** or **IVD variants** to browse them separately. A label like `990A·22` denotes U+990A plus variation selector 22. Copying a distinct variant preserves both characters. Search for `4E00-17` to open 一. Its matching variants appear under References.
+- Choose a layout, or type a nested description like `RD广LRKO` or `UD木LR木木`. The **Aa** control sets the Han and letter typefaces separately. Use the palette for black or multicolor custom compositions. Matches such as `LR冫石` show the actual catalog glyph.
 - Select any glyph for its component diagram, English meanings when available, full record, related forms and PNG download. Shift-click a tile to insert it into the composer. Press `/` to search. Use the arrow keys to turn pages, or step through entries in the details window.
 
 ## Add records
@@ -30,13 +30,13 @@ Use Node.js 24. Run `npm start` at the repository root and visit [localhost](htt
 
 ## Sources and limits
 
-This is an independent implementation inspired by [zi.tools](https://zi.tools/). It covers the snapshots described below. Changes to the live database and records outside the imported sources are not automatically included. The composer approximates spacing and stroke combinations. Source images can be small. Only some records have definitions, readings and radicals.
+This is an independent implementation inspired by [zi.tools](https://zi.tools/). It covers the snapshots described below. Changes to the live database and records outside the imported sources are not automatically included. For existing glyphs, the site requests zi.tools vector outlines in batches and caches them locally. Only visible public characters or their original descriptions are requested. Typed drafts, custom images and notes are excluded. Vector downloads are available under References. The index can fall back to bundled fonts and 117,419 small source images. If every source is unavailable, the original description stays visible. The composer approximates spacing and stroke combinations for custom designs. Only some records have definitions, readings and radicals.
 
 - [Unicode, BabelStone and IDS data](docs/data.md)
 - [English dictionary, CC-CEDICT via MDBG, CC BY-SA 4.0](docs/dictionary.md)
 - [zi.tools sources and estimates](docs/zi.md)
 - [Image provenance and coverage](docs/tiles.md)
-- [Variation sequence registry](docs/ivs.md)
+- [Variation sequence registry](docs/ivs.md) and [grouping rules](docs/near-variants.md)
 - [Fonts and licenses](docs/fonts.md)
 - [Composition syntax](docs/ids.md)
 - [Lucide icon license](docs/LICENSE-Lucide.txt)

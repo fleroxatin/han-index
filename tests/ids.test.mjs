@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  operators, parseIDS, serializeIDS, leaves, setDecomposer, resolveIDS, renderIDS
+  operators, parseIDS, serializeIDS, leaves, setDecomposer, resolveIDS, renderIDS, renderIDSCanvas
 } from '../ids.js'
 
 const canonical = s => serializeIDS(parseIDS(s))
@@ -59,17 +59,33 @@ test('replacement and subtraction edit a single matching part and terminate on c
   assert.throws(() => resolved('SU明明'), RangeError)
 })
 
-// A DOM stub verifies the SVG structure in the Node test suite without
-// requiring a browser, fonts, or network access.
-test('nested fallback glyphs preserve color, label and identity', t => {
+// Use controlled font metrics to simulate fonts with different side bearings
+// without requiring installed fonts or network access.
+function stubDOM(t, bounds = () => [4, 4, 96, 96]) {
   const prior = globalThis.document
   globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, 'canvas')
+      const canvas = {ownerDocument: document}
+      const context = {
+        canvas, save() {}, restore() {}, scale() {}, translate() {}, fillText() {},
+        measureText(text) {
+          const [x1, y1, x2, y2] = bounds(text)
+          const scale = parseFloat(this.font) / 100
+          return {actualBoundingBoxLeft: -x1 * scale, actualBoundingBoxRight: x2 * scale,
+            actualBoundingBoxAscent: (88 - y1) * scale, actualBoundingBoxDescent: (y2 - 88) * scale}
+        }
+      }
+      canvas.getContext = () => context
+      return canvas
+    },
     createElementNS(ns, tag) {
       assert.equal(ns, 'http://www.w3.org/2000/svg')
       return {
         tag, attrs: {}, children: [],
         setAttribute(k, v) { this.attrs[k] = String(v) },
         append(...items) { this.children.push(...items) },
+        replaceChildren(...items) { this.children = items },
       }
     }
   }
@@ -77,6 +93,10 @@ test('nested fallback glyphs preserve color, label and identity', t => {
     globalThis.document = prior
     setDecomposer()
   })
+}
+
+test('nested fallback glyphs preserve color, label and identity', t => {
+  stubDOM(t)
   const pua = '\uE87B'
   setDecomposer(c => c === pua ? '⿰革豦' : '', c => c === pua)
   const tree = parseIDS('⿸广' + pua)
@@ -89,4 +109,53 @@ test('nested fallback glyphs preserve color, label and identity', t => {
   assert.equal(renderIDS(parseIDS('日'), {colors:['url(#bad)']}).children[0].attrs.fill, 'currentColor')
   setDecomposer(c => c === '甲' ? '乙' : '甲', () => true)
   assert.equal(renderIDS(parseIDS('甲')).children[0].textContent, '甲')
+})
+
+function inkEdges(node, bounds) {
+  const [sx, , , sy, x, y] = node.attrs.transform.slice(7, -1).split(' ').map(Number)
+  const [l, t, r, b] = bounds(node.textContent)
+  return [Math.min(x + l * sx, x + r * sx), Math.min(y + t * sy, y + b * sy),
+    Math.max(x + l * sx, x + r * sx), Math.max(y + t * sy, y + b * sy)]
+}
+
+test('actual radical and letter ink fits every nested and reflected slot', t => {
+  const shapes = {冫: [4, 8, 44, 94], 氵: [3, 6, 49, 96], 灬: [4, 66, 96, 97], 亻: [3, 4, 47, 96],
+    艹: [3, 4, 97, 42], 口: [-9, -2, 104, 102], Ж: [-10, -33, 122, 111]}
+  const bounds = ch => shapes[ch]
+  stubDOM(t, bounds)
+  for (const expr of ['LR冫Ж', 'LR氵口', 'UD艹口', 'UD口灬', 'LRMI亻Ж', 'ROUDLR氵口灬', 'LLЖЖЖ']) {
+    const svg = renderIDS(parseIDS(expr))
+    for (const child of svg.children) {
+      const [l, top, r, bottom] = inkEdges(child, bounds)
+      assert.ok(l > 0 && top > 0 && r < 100 && bottom < 100, expr + child.textContent)
+    }
+  }
+  const [ice, letter] = renderIDS(parseIDS('LR冫Ж')).children
+  const gap=inkEdges(letter,bounds)[0]-inkEdges(ice,bounds)[2]
+  assert.ok(gap>0&&gap<7,'Two-dot ice needs a narrow left slot.')
+  const [left, right] = renderIDS(parseIDS('LR氵口')).children
+  const edge = 100 * .38 / (.38 + .68)
+  assert.ok(inkEdges(left, bounds)[2] < edge)
+  assert.ok(inkEdges(right, bounds)[0] > edge)
+})
+
+test('SVG refits and PNG waits when a web font changes the ink position', async t => {
+  let ready = false
+  const bounds = () => ready ? [3, 6, 49, 96] : [30, 6, 70, 95]
+  stubDOM(t, bounds)
+  const pending = Promise.withResolvers()
+  document.fonts = {check: () => ready, load: () => pending.promise}
+  const tree = parseIDS('LR氵氵')
+  const svg = renderIDS(tree)
+  const initial = svg.children[0].attrs.transform
+  let exported = false
+  const png = renderIDSCanvas(tree).then(canvas => { exported = true; return canvas })
+  await Promise.resolve()
+  assert.equal(exported, false)
+  ready = true
+  pending.resolve()
+  assert.equal((await png).width, 1024)
+  assert.notEqual(svg.children[0].attrs.transform, initial)
+  assert.ok(inkEdges(svg.children[0], bounds)[0] > 0)
+  assert.ok(inkEdges(svg.children[1], bounds)[2] < 100)
 })

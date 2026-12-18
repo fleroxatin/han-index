@@ -1,8 +1,9 @@
+import {getTile,getOutline,outlineKey,outlineSvg,outlineCanvas,fontCanvas} from './outlines.js'
 import {normalizeZi} from './zi-notation.js'
 import {toneMarks} from './pinyin.js'
-import {recordView} from './record.js?v=3'
-import {loadIndex,save,remove,saveInformation} from './database.js?v=2'
-import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex} from './catalog.js?v=3'
+import {recordView} from './record.js?v=4'
+import {loadIndex,save,remove,saveInformation} from './database.js?v=4'
+import {Catalog,blocks,radicals,strokeText,label,customRow,toRecord,hex} from './catalog.js?v=4'
 import {setGlyphStyle,operators,parseIDS,serializeIDS,resolveIDS,renderIDS,renderIDSCanvas,leaves,setDecomposer} from './ids.js'
 import {layoutIcon} from './layout-icons.js'
 
@@ -98,7 +99,7 @@ const state={
   query:'',tab:'all',source:'',marks:new Set(preference('marks',[])),block:'',strokes:'',radical:'',sort:'strokes',
   view:preference('view','grid'),page:1
 }
-let extraSources,tiles
+let extraSources,preferred
 let catalog,results=[],writable=false,tree,match=[],selection,queryTimer
 const hanStyles={Song:'HanSong, HanIVS, HanFallback, serif',Mincho:'HanIVS, HanFallback, serif'}
 const letterStyles={STIX:'StixLetters, "Times New Roman", serif',Noto:'NotoLetters, "Times New Roman", serif',Times:'"Times New Roman", Times, serif'}
@@ -107,7 +108,7 @@ if(!Object.hasOwn(hanStyles,hanName))hanName='Song'
 if(!Object.hasOwn(letterStyles,letters))letters='STIX'
 function applyStyle(){
   document.documentElement.style.setProperty('--han',hanStyles[hanName])
-  setGlyphStyle(hanStyles[hanName],letterStyles[letters],text=>catalog?.map.get(text)?.glyph||text)
+  setGlyphStyle(hanStyles[hanName],letterStyles[letters],text=>catalog?.lookup(text)?.glyph||catalog?.aliases.get(text)||text)
   const used=expr.value.replace(/[\p{Ideographic}\p{Radical}\p{Co}\u2ff0-\u2fff]/gu,'')
   if(used && !document.fonts.check('100px '+letterStyles[letters],used)){
     document.fonts.load('100px '+letterStyles[letters],used).then(compose,()=>{})
@@ -135,7 +136,7 @@ $('#typeface').onclick=()=>{
     }
     dlg.append(el('h3','',name),group)
   }
-  dlg.append(el('p','note','These choices affect glyphs only. Rare forms use the closest available outline.'))
+  dlg.append(el('p','note','These choices apply to new compositions and characters drawn with a font. Source images keep their original shapes.'))
 }
 applyStyle()
 const smallScreen=matchMedia('(max-width:640px)')
@@ -147,42 +148,84 @@ const perPage=()=>state.view==='list'?24:64
 const totalPages=()=>Math.max(1,Math.ceil(results.length/perPage()))
 const example='LR日月'
 const colors=()=>$('#colors').ariaPressed==='true'?['#bd402b','#232321','#94622e','#285958']:[]
-const renderTree=row=>row.char?{value:row.char,children:[]}:parseIDS(row.ids)
-function tileOf(row){return row.zi&&tiles?.get(row.raw)}
+function describe(node,text){
+  node.dataset.source=text
+  node.dispatchEvent(new Event('glyphsource'))
+}
 function glyph(row){
   const node=el('span','glyph')
-  const tile=tileOf(row)
-  if(tile){
-    const [url,x,y]=tile
-    const sprite=el('span','sprite')
-    sprite.style.backgroundImage='url("'+url+'")'
-    sprite.style.backgroundPosition=(x/960*100)+'% '+(y/960*100)+'%'
-    sprite.title=row.raw
-    node.append(sprite)
-  }else if(row.image){
+  if(row.image){
     const img=el('img')
-    img.src=row.image;img.alt=row.ids
+    img.src=row.image;img.alt=row.ids||'Uploaded glyph'
     node.append(img)
-  }else if(row.char&&!row.drawFromIDS)node.textContent=row.glyph||row.char
-  else try{node.append(renderIDS(renderTree(row)))}catch{node.textContent='?'}
+    describe(node,'Uploaded image')
+  }else if(row.id){
+    node.append(renderIDS(parseIDS(row.ids)))
+    describe(node,'Custom composition')
+  }else{
+    const fallback=row.char&&!row.drawFromIDS
+    const pending=!!outlineKey(row)
+    if(fallback){
+      node.textContent=row.glyph||row.char
+      describe(node,row.glyph?'Registered variant outline':'Bundled font')
+    }else{
+      node.append(el('span','glyph-status','…'))
+      describe(node,'Loading original glyph…')
+    }
+    if(pending){
+      const tilePromise=getTile(row)
+      const outlinePromise=getOutline(row)
+      let vector=false
+      tilePromise.then(tile=>{
+        if(vector||!tile)return
+        const [url,x,y]=tile
+        const sprite=el('span','sprite')
+        sprite.style.backgroundImage='url("'+url+'")'
+        sprite.style.backgroundPosition=(x/960*100)+'% '+(y/960*100)+'%'
+        sprite.title=row.raw
+        node.replaceChildren(sprite)
+        describe(node,'zi.tools image · 64 px')
+      })
+      outlinePromise.then(async outline=>{
+        if(outline){
+          vector=true
+          node.replaceChildren(outlineSvg(outline,row.raw||label(row)))
+          describe(node,'zi.tools vector')
+        }else if(!fallback&&!await tilePromise){
+          const missing=el('span','glyph-status','—')
+          missing.title='No source image available'
+          node.replaceChildren(missing)
+          describe(node,'Source image unavailable')
+        }
+      })
+    }
+  }
   return node
 }
 async function png(row=null){
   try{
-    const tile=row&&tileOf(row)
-    if(tile){
-      const img=el('img')
-      img.src=tile[0]
-      await img.decode()
-      const c=el('canvas')
-      c.width=c.height=64
-      c.getContext('2d').drawImage(img,tile[1],tile[2],64,64,0,0,64,64)
-      download(c.toDataURL(),label(row)+'.png')
-      return
+    let image=row?.image
+    if(!image&&(!row||row.id)){
+      image=(await renderIDSCanvas(row?parseIDS(row.ids):tree,{colors:row?[]:colors()})).toDataURL()
+    }else if(!image){
+      const outline=await getOutline(row)
+      if(outline)image=outlineCanvas(outline).toDataURL()
+      else if(row.char&&!row.drawFromIDS)image=(await fontCanvas(row.glyph||row.char,hanStyles[hanName])).toDataURL()
+      else{
+        const tile=await getTile(row)
+        if(!tile){toast('No source image is available for this entry.');return}
+        const img=el('img')
+        img.src=tile[0]
+        await img.decode()
+        const c=el('canvas')
+        c.width=c.height=64
+        c.getContext('2d').drawImage(img,tile[1],tile[2],64,64,0,0,64,64)
+        image=c.toDataURL()
+        toast('Only the original 64 px image is available.')
+      }
     }
-    const image=row?.image||(await renderIDSCanvas(row?renderTree(row):tree,{colors:row?[]:colors()})).toDataURL()
     download(image,(row?label(row):'composition')+'.png')
-  }catch{toast('Could not render the PNG. Check the composition and font connection.')}
+  }catch{toast('Could not render the PNG. Check the glyph and connection.')}
 }
 function mark(row){
   if(!row)return
@@ -261,7 +304,7 @@ function page(number,scroll=true){
   grid.replaceChildren()
   const frag=document.createDocumentFragment()
   for(const row of results.slice(start,end)){
-    const cell=button('',e=>e.shiftKey&&(row.char||row.ids)?insert(row.char||row.ids):details(row),'','cell')
+    const cell=button('',e=>e.shiftKey&&(row.char||row.ids)?insert(row.char||row.raw||row.ids):details(row),'','cell')
     cell.title=[label(row),strokeText(row.strokes),row.definition].filter(Boolean).join(' · ')
     cell.setAttribute('aria-label',[row.char||row.ids,cell.title].join(' '))
     cell.append(glyph(row),el('span','code',label(row)))
@@ -345,7 +388,8 @@ function revealComposer(){
   if(mobile())setTab('compose')
   else if($('.composer').getBoundingClientRect().top>innerHeight)scrollTo(0,0)
 }
-function useExpression(text,focus=true){
+function useExpression(text,focus=true,record=null){
+  preferred=record?{text,record}:null
   modal.close()
   revealComposer()
   expr.value=text
@@ -398,10 +442,14 @@ function compose(){
       const normalized=source.match(/#\(|[\[\{]/)&&normalizeZi(source)
       const input=parseIDS(normalized?.ids||source)
       active=input.children.length?input.value:''
-      const diagram=renderIDS(input,{colors:colors()})
-      panel.append(diagram)
       tree=input
-      if(catalog)match=catalog.rawForms.has(source)?[catalog.rawForms.get(source)]:catalog.matches(tree)
+      if(source!==preferred?.text)preferred=null
+      if(catalog){
+        match=preferred?[preferred.record]:catalog.rawForms.has(source)?[catalog.rawForms.get(source)]:catalog.matches(tree)
+        const existing=match[0]
+        if(existing&&(!existing.id||existing.image))panel.append(glyph(existing))
+        else panel.append(renderIDS(input,{colors:colors()}))
+      }
     }catch(e){error=e.message}
   }
   $$('.op').forEach(b=>b.classList.toggle('on',b.dataset.symbol===active))
@@ -410,6 +458,9 @@ function compose(){
   $('#clearIds').hidden=!expr.value
   const node=$('#match')
   const first=match[0]
+  const fixed=!!first&&(!first.id||!!first.image)
+  $('#colors').disabled=fixed
+  $('#colors').title=fixed?'Component colors apply to custom compositions':'Color components'
   node.replaceChildren()
   if(first){
     const detail=button('',()=>details(first),'','flat')
@@ -422,7 +473,7 @@ function compose(){
   $('#saveMark').disabled=!first
   $('#saveMark').classList.toggle('marked',!!first&&state.marks.has(first.key))
   $('#saveMark').ariaPressed=String(!!first&&state.marks.has(first.key))
-  $('#copychar').disabled=$('#png').disabled=!tree
+  $('#copychar').disabled=$('#png').disabled=!tree||!catalog
   $('#copychar').ariaLabel=$('#copychar').title=first?.char?'Copy '+label(first):'Copy IDS'
   $('#find').disabled=!tree||!catalog
   if(tree&&catalog)remember('draft',expr.value)
@@ -443,7 +494,7 @@ $('#expand').onclick=e=>{
   scrollTo(0,0)
 }
 $('#copychar').onclick=()=>copy(match[0]?.char||match[0]?.raw||serializeIDS(tree))
-$('#png').onclick=()=>png()
+$('#png').onclick=()=>png($('#colors').disabled?match[0]:null)
 $('#saveMark').onclick=()=>mark(match[0])
 $('#find').onclick=()=>{
   if(!tree)return
@@ -455,8 +506,11 @@ $('#examples').onclick=()=>{
   const dlg=show('Composition examples','dialog-menu')
   for(const [name,sequence] of [['Left and right','LR日月'],['Top and bottom','UD日月'],['Stacked components','UD木LR木木'],['Full surround','OC囗玉'],['Mixed scripts','RD广LRKO'],['Greek and Cyrillic','LRΩЖ'],['Symbol inside a box','OC囗★'],['Replace a component','RP明月生']]){
     const b=button(name,()=>useExpression(sequence))
-    const preview=el('span','glyph piece')
-    preview.append(renderIDS(parseIDS(sequence)))
+    const parsed=parseIDS(sequence)
+    const target=catalog?.matches(parsed)[0]
+    const preview=target?glyph(target):el('span','glyph')
+    preview.classList.add('piece')
+    if(!target)preview.append(renderIDS(parsed))
     b.append(el('span','',sequence),preview)
     dlg.append(b)
   }
@@ -495,7 +549,7 @@ function details(row,push=true){
   next.disabled=pos>=list.length-1
   turn.append(prev,el('span','small',fmt(pos+1)+' / '+fmt(list.length)),next)
   $('#close').before(turn)
-  recordView({row,dlg,extraSources,catalog,el,button,glyph,tileOf,anchor,starred:state.marks.has(row.key),mark,details,copy,png,insert,useExpression,navigate,
+  recordView({row,dlg,extraSources,catalog,el,button,glyph,anchor,starred:state.marks.has(row.key),mark,details,copy,png,insert,useExpression,navigate,
     publish,deleteEntry,editInfo,writable})
 }
 function editInfo(row){
@@ -519,7 +573,8 @@ function editInfo(row){
     const info={pinyin:toneMarks(pinyin.value.trim()),meaning:meaning.value.trim(),notes:notes.value.trim()}
     const personal=Object.values(info).some(Boolean)?info:null
     try{
-      await saveInformation(row.key,personal)
+      await saveInformation(row.key,personal,row.earlierNotes)
+      delete row.earlierNotes
       row.personal=personal
       catalog.textIndex=null
       refresh(false)
@@ -569,8 +624,8 @@ function addEntry(initial='',existing=null){
       const parsed=parseIDS(ids.value)
       const resolved=resolveIDS(parsed)
       if(!image)preview.append(renderIDS(parsed))
-      const matches=catalog.matches(parsed).filter(r=>r.id!==existing?.id || !!r.char)
-      const nums=leaves(resolved).map(c=>catalog.map.get(c)?.strokes)
+      const matches=catalog.matches(parsed).filter(r=>!existing||r.id!==existing.id)
+      const nums=leaves(resolved).map(c=>catalog.lookup(c)?.strokes)
       if(!userCount&&nums.every(Boolean))strokes.value=nums.reduce((n,k)=>n+k,0)
       if(matches.length)message('Already indexed as '+matches.slice(0,4).map(label).join(', ')+'. You can still add a distinct variant.')
     }catch(e){message(e.message)}
@@ -586,14 +641,14 @@ function addEntry(initial='',existing=null){
     try{
       if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8000000)throw Error()
       const bitmap=await createImageBitmap(file)
-      const c=el('canvas'),n=384
+      const c=el('canvas'),n=Math.min(1024,Math.max(bitmap.width,bitmap.height))
       c.width=c.height=n
       const factor=n/Math.max(bitmap.width,bitmap.height)
       const w=bitmap.width*factor,h=bitmap.height*factor
       c.getContext('2d').drawImage(bitmap,(n-w)/2,(n-h)/2,w,h)
       bitmap.close()
       const data=c.toDataURL()
-      if(data.length>500000)throw Error()
+      if(data.length>2200000)throw Error()
       image=data
       update()
     }catch{message('Choose a simpler PNG, JPEG or WebP under 8 MB.')}
@@ -671,20 +726,20 @@ $('#help').onclick=()=>{
   const dlg=show('Using Han Index')
   dlg.append(section('Search','Enter 明, U+660E, ming, bright, or LR日月. Search for 日月 to find shapes with both components. A plus sign before a single component, as in +木, finds characters containing it. Press / to start searching.'),
     section('Browse','The default order uses total strokes, then Kangxi radical, with the original Unified Ideographs block first within each tie. Filter by block, stroke count or radical. Use the page number to jump or the arrow keys to turn pages.'),
-    section('Variants and unencoded forms','In All blocks, select zi.tools forms to filter by source set. Search a record number such as WS2024-00003, or an original structure. Select IVD variants to see registered forms. A code like 990A·22 means U+990A with variation selector 22. Open a base character such as 養 to compare its other forms.'),
+    section('Variants and unencoded forms','In All blocks, select zi.tools forms to filter by source set. Search a record number such as WS2024-00003, or an original structure. Select IVD variants to see registered forms. A code like 990A·22 means U+990A with variation selector 22. Duplicate shapes share a single entry. Search for 4E00-17 to find 一. Open a base character such as 養 to compare its other forms.'),
     section('Compose','Put each layout before its parts. LR日月 places 日 left of 月. UD木LR木木 nests two layouts. Try RD广LRKO for letters inside 广. Select text and choose a layout to wrap it. Use a backslash before a letter to keep a two-letter code literal.'),
-    section('Reuse a glyph','Open any entry to copy its character, save a PNG, bookmark it or insert it into the composer. Shift-click a tile to insert it immediately. The palette button switches between component colors and black.'),
+    section('Reuse a glyph','Open any entry to copy its character, save a PNG, bookmark it or insert it into the composer. Shift-click a tile to insert it immediately. The palette changes the colors of custom compositions. Exact matches show the original glyph.'),
     section('Pinyin and meanings','Enter marked Pinyin such as míng or numbered Pinyin such as ming2. Give each meaning its own line. Add information on any record to save your own reading, meaning or notes on this browser.'),
     section('Add your own','New entries live in the same browser database as the full index. Clearing site data deletes personal entries and bookmarks. Publish a record from its detail view to share it across devices. A custom glyph copies as its IDS and does not receive an official Unicode assignment.'),
-    section('Glyphs','Encoded characters use bundled outlines. The composer fits individual components into a square. A composed preview can differ from a finished glyph. Private-use shapes are specific to BabelStone Han PUA 1.473. Their stroke counts are estimates.'))
+    section('Glyphs','The index loads original outlines from zi.tools for visible public entries and caches them in this browser. It uses bundled fonts and source images when needed. Search text, custom entries and notes stay on your device. The composer fits new designs into a square. Private-use shapes are specific to BabelStone Han PUA 1.473. Their stroke counts are estimates.'))
   dlg.append(anchor('All layout codes and examples ↗',repo+'/blob/main/docs/ids.md'))
 }
 $('#sources').onclick=()=>{
   const dlg=show('Data sources')
   dlg.append(section('Unicode 18.0','102,999 unified and compatibility ideographs, including Extensions A–J. Readings, English definitions, radicals and stroke counts come from Unihan. Some fields are unavailable for rare characters.'),
-    section('Private-use forms','4,736 additional entries from BabelStone Han PUA 1.473, excluding forms marked as encoded in Extension J. Six glyphs absent from the published font use the composer.'),
-    section('Outlines and structures','Noto Serif SC, Jigmo and GlyphWiki supply the encoded glyphs. Structural search uses data from Yi Bai and BabelStone. The index combines 130,221 distinct zi.tools structure records and 29,642 registered ideographic variation sequences with the Unicode and BabelStone data. It covers the imported snapshots. The live zi.tools database can contain additional forms.'))
-  for(const [name,file] of [['Catalog sources and licenses','data'],['English meanings · CC-CEDICT via MDBG · CC BY-SA 4.0','dictionary'],['Font sources and licenses','fonts'],['Composition rules','ids'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
+    section('Private-use forms','4,736 additional entries from BabelStone Han PUA 1.473, excluding forms marked as encoded in Extension J. Five of the six missing font glyphs have source outlines. U+E87C has a description only.'),
+    section('Outlines and structures','Noto Serif SC, Jigmo and GlyphWiki supply the encoded glyphs. Structural search uses data from Yi Bai and BabelStone. The index includes 130,221 zi.tools structures. Of 29,642 registered variation sequences, 9,795 have separate entries and 19,847 share an entry with a matching shape. It covers the imported snapshots. The live zi.tools database can contain additional forms.'))
+  for(const [name,file] of [['Catalog sources and licenses','data'],['English meanings · CC-CEDICT via MDBG · CC BY-SA 4.0','dictionary'],['Font sources and licenses','fonts'],['Composition rules','ids'],['zi.tools records','zi'],['Registered variation sequences','ivs'],['Glyph images','tiles'],['Additional source images','extra-tiles'],['Matching variants','near-variants']])dlg.append(anchor(name+' ↗',repo+'/blob/main/docs/'+file+'.md'))
   dlg.append(anchor('Lucide icons ↗',repo+'/blob/main/docs/LICENSE-Lucide.txt'))
 }
 document.addEventListener('keydown',e=>{
@@ -708,7 +763,6 @@ document.addEventListener('keydown',e=>{
 async function start(){
   const params=new URLSearchParams(location.search)
   expr.value=params.get('ids')||preference('draft',example)
-  compose()
   try{
     const data=await loadIndex()
     writable=data.writable
@@ -717,13 +771,19 @@ async function start(){
       const name=key.toUpperCase()
       $('#setSelect').add(new Option(name+' · '+description,name))
     }
-    catalog=new Catalog(data.rows)
+    catalog=new Catalog(data.rows,data.aliases)
+    state.marks=new Set([...state.marks].map(k=>catalog.aliases.get(k)||k))
     for(const {refKey,personal} of data.annotations){
-      const row=catalog.map.get(refKey)
-      if(row)row.personal=personal
+      const row=catalog.lookup(refKey)
+      if(!row)continue
+      if(refKey!==row.key)(row.earlierNotes??=[]).push(refKey)
+      const merged=row.personal??={}
+      for(const name of ['pinyin','meaning','notes']){
+        merged[name]=[...new Set([merged[name],personal[name]].filter(Boolean))].join(name==='pinyin'?', ':'\n')
+      }
     }
     setDecomposer(c=>{
-      const row=catalog.map.get(c)
+      const row=catalog.lookup(c)
       return row?.ids?[row.ids,...row.alternatives]:[]
     },c=>!!catalog.map.get(c)?.drawFromIDS)
     if(params.has('block')&&blocks[Number(params.get('block'))])state.block=params.get('block')
@@ -733,12 +793,6 @@ async function start(){
     compose()
     if(params.has('q')&&results.length===1)details(results[0])
     if(params.has('ids'))revealComposer()
-    import('./tiles/load.js').then(m=>m.loadTiles()).then(map=>{
-      tiles=map
-      if(results.slice((state.page-1)*perPage(),state.page*perPage()).some(r=>r.zi))page(state.page,false)
-      compose()
-      if(modal.open&&selection?.zi&&$('#dialogTitle').textContent===label(selection))details(selection,false)
-    }).catch(()=>{})
     if(data.offline)toast('Shared entries could not be refreshed.')
   }catch(error){
     console.error(error)

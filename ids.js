@@ -178,43 +178,38 @@ const openings = {
   '⿴口': [24, 23, 52, 51], '⿴囗': [17, 13, 66, 72],
   '⿵門': [19, 51, 62, 37], '⿵门': [19, 22, 62, 65],
   '⿵冂': [18, 13, 64, 73], '⿵几': [33, 14, 32, 76],
-  '⿸广': [21, 25, 74, 67], '⿸厂': [24, 18, 71, 78],
+  '⿸广': [23, 25, 72, 67], '⿸厂': [24, 18, 71, 78],
   '⿸尸': [28, 43, 68, 55], '⿸疒': [27, 19, 70, 78],
   '⿺辶': [29, 0, 66, 81], '⿺廴': [37, 2, 59, 74],
   '⿹勹': [22, 25, 55, 57], '⿹戈': [3, 39, 41, 39],
 }
 
-// Side and top radicals often occupy only a small portion of the em square.
-// The first number is relative slot size, followed by the optical correction.
+// Relative space in a row/column. A radical's position inside its em square
+// depends on the font, so the visible ink is fitted separately below.
 const columns = {
-  氵: [.38, -59, 0, 220, 100], 亻: [.42, -40, 0, 190, 100],
-  忄: [.39, -51, 0, 199, 100], 扌: [.46, -40, 0, 183, 100],
-  刂: [.37, -81, 0, 261, 100], 彳: [.52, -13, 0, 139, 100],
-  阝: [.45, -65, 0, 215, 100], 讠: [.4, -67, 0, 230, 100],
-  纟: [.45, -49, 0, 200, 100], 礻: [.5, -36, 0, 175, 100],
-  衤: [.54, -36, 0, 171, 100], 犭: [.46, -26, 0, 161, 100],
-  钅: [.55, -23, 0, 161, 100], 饣: [.46, -32, 0, 163, 100],
-  丨: [.13, -150, 0, 400, 100], 口: [.68, -12, 10, 123, 76],
-  日: [.85, -13, 6, 126, 83], 月: [1, -4, 0, 119, 100],
+  冫: .36, 氵: .38, 亻: .42, 忄: .39, 扌: .46, 刂: .37, 彳: .52, 阝: .45, 讠: .4,
+  纟: .45, 礻: .5, 衤: .54, 犭: .46, 钅: .55, 饣: .46, 丨: .13,
+  '⺡': .38, '⺅': .42, '⺖': .39, '⺘': .46, '⻏': .45, '⻖': .45,
+  口: .68, 日: .85, 月: 1,
 }
 const rows = {
-  艹: [.33, 0, -58, 100, 232], 亠: [.29, 0, -26, 100, 270],
-  灬: [.34, 0, -69, 100, 245], 宀: [.42, 0, -36, 100, 207],
-  冖: [.26, 0, -81, 100, 292], 爫: [.45, 0, -27, 100, 201],
-  丷: [.35, 0, -60, 100, 237], 一: [.18, 0, -175, 100, 487],
-  '⺮': [.4, 0, -1, 100, 215], '⺧': [.5, 0, 0, 100, 168],
+  艹: .33, 亠: .29, 灬: .34, 宀: .42, 冖: .26, 爫: .45,
+  丷: .35, 一: .18, '⺮': .4, '⺧': .5,
 }
 
 function split(children, horizontal) {
   const optical = horizontal ? columns : rows
-  const slots = children.map(node => optical[node.value] || [1, ...square])
-  const total = slots.reduce((sum, [weight]) => sum + weight, 0)
+  const weights = children.map(node => {
+    while (node.children.length === 1) node = node.children[0]
+    return optical[node.value] || 1
+  })
+  const total = weights.reduce((sum, weight) => sum + weight, 0)
   let cursor = 0
-  return slots.map(([weight, ...correction]) => {
+  return weights.map(weight => {
     const size = weight * 100 / total
     const box = horizontal ? [cursor, 0, size, 100] : [0, cursor, 100, size]
     cursor += size
-    return fit(box, correction)
+    return box
   })
 }
 
@@ -229,19 +224,42 @@ export function setGlyphStyle(hanFamily,latinFamily,alias) {
 const isEastAsian = /^[\p{Ideographic}\p{Radical}\p{Co}\u2e80-\u31ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef\u{20000}-\u{33479}]/u
 let measure
 
-// Normalize the actual ink area of non-square letters and symbols, so e.g.
-// RD广LRKO fits within the same enclosure as a square Han component.
-function letterBox(text) {
-  measure ??= document.createElement('canvas').getContext('2d')
-  measure.font = '100px ' + serif
-  const m = measure.measureText(text)
-  const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight
-  const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent
-  if (!width || !height) return square
-  const sx = Math.min(5, 94 / width), sy = Math.min(4, 90 / height)
-  return [50 - width * sx / 2 + m.actualBoundingBoxLeft * sx,
-          50 - height * sy / 2 + (m.actualBoundingBoxAscent - 88) * sy,
-          100 * sx, 100 * sy]
+// Measure at 4× to reduce rounding on thin strokes, then convert to the same
+// 100-unit em and alphabetic baseline used by SVG and canvas. Fit *before*
+// mapping into the parent so even reflected, deeply nested leaves stay inside
+// their allotted space. An unmodified Han outline retains its natural bearings.
+function inkBox({value, font, axis, ideographic}) {
+  if (!measure || measure.canvas.ownerDocument !== document) {
+    measure = document.createElement('canvas').getContext('2d')
+    measure.direction = 'ltr'
+  }
+  measure.font = '400px ' + font
+  const m = measure.measureText(value)
+  const left = -m.actualBoundingBoxLeft / 4
+  const top = 88 - m.actualBoundingBoxAscent / 4
+  const width = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) / 4
+  const height = (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 4
+  if (!(width > 0 && height > 0)) return [4, 4, 92, 92]
+
+  function center(start, extent, maxSize, maxScale) {
+    const scale = Math.min(maxScale, maxSize / extent)
+    return [50 - (start + extent / 2) * scale, 100 * scale]
+  }
+  function contain(start, extent) {
+    const scale = Math.min(1, 94 / extent)
+    return [Math.max(3 - start * scale, Math.min(0, 97 - (start + extent) * scale)), 100 * scale]
+  }
+  let x = contain(left, width), y = contain(top, height)
+  if (!ideographic) {
+    x = center(left, width, 92, 5)
+    y = center(top, height, 90, 4)
+  } else if (axis === columns && columns[value]) {
+    x = center(left, width, 87, 4)
+    if (value === '口' || value === '日') y = center(top, height, value === '口' ? 60 : 73, 1)
+  } else if (axis === rows && rows[value]) {
+    y = center(top, height, value === '一' ? 58 : 83, 5)
+  }
+  return [x[0], y[0], x[1], y[1]]
 }
 
 // Exact visual cuts for common stroke groups that are inseparable in many
@@ -256,7 +274,7 @@ function layout(tree, colors, fallback) {
   let index = 0, remaining = 2048
   const active = new Set()
   let inherited
-  function draw({value, children}, box) {
+  function draw({value, children}, box, axis) {
     if (--remaining < 0) throw new RangeError('Too many components to draw.')
     if (!children.length) {
       value=glyphAlias(value)
@@ -277,26 +295,49 @@ function layout(tree, colors, fallback) {
           return parts
         }
       }
-      const font = isEastAsian.test(value) ? han : serif
-      return [{value, font, fill, box: font === han ? box : fit(box, letterBox(value))}]
+      const ideographic = isEastAsian.test(value)
+      return [{value, font: ideographic ? han : serif, fill, slot: box, axis, ideographic}]
     }
     const [a, b] = children
-    if (value === '⿾') return draw(a, fit(box, [100, 0, -100, 100]))
-    if (value === '⿿') return draw(a, fit(box, [100, 100, -100, -100]))
+    if (value === '⿾') return draw(a, fit(box, [100, 0, -100, 100]), axis)
+    if (value === '⿿') return draw(a, fit(box, [100, 100, -100, -100]), axis)
     if (value === '㇯') {
       const content = draw(a, box)
       const rects = cuts[a.value + b.value]
       const erase = rects ? rects.map(rect => ({rect: fit(box, rect)})) : draw(b, box)
       return [{content, erase}]
     }
-    let slots
-    if (value === '⿰' || value === '⿲') slots = split(children, true)
-    else if (value === '⿱' || value === '⿳') slots = split(children, false)
+    let slots, childAxis
+    if (value === '⿰' || value === '⿲') childAxis = columns
+    if (value === '⿱' || value === '⿳') childAxis = rows
+    if (childAxis) slots = split(children, childAxis === columns)
     else if (value === '⿻') slots = [square, square]
     else slots = [square, openings[value + a.value] || surrounds[value]]
-    return children.flatMap((child, i) => draw(child, fit(box, slots[i])))
+    return children.flatMap((child, i) => draw(child, fit(box, slots[i]), childAxis))
   }
   return draw(resolveIDS(tree), square)
+}
+
+function glyphsIn(items) {
+  return items.flatMap(item => item.content
+    ? [...glyphsIn(item.content), ...glyphsIn(item.erase)]
+    : item.rect ? [] : [item])
+}
+
+function pendingFonts(glyphs) {
+  if (!document.fonts?.load) return []
+  const families = new Map()
+  for (const {font, value} of glyphs) families.set(font, (families.get(font) || '') + value)
+  const waits = []
+  for (const [family, chars] of families) {
+    const spec = '100px ' + family
+    if (!document.fonts.check?.(spec, chars)) waits.push(document.fonts.load(spec, chars))
+  }
+  return waits
+}
+
+function position(glyphs) {
+  for (const item of glyphs) item.box = fit(item.slot, inkBox(item))
 }
 
 function element(name, attrs = {}) {
@@ -338,8 +379,20 @@ export function renderIDS(tree, {colors = []} = {}) {
   const svg = element('svg', {
     viewBox: '0 0 100 100', role: 'img', 'aria-label': serializeIDS(tree),
     'text-anchor': 'start', 'dominant-baseline': 'alphabetic',
+    direction: 'ltr', 'text-rendering': 'geometricPrecision',
   })
-  drawSVG(svg, layout(tree, colors, 'currentColor'))
+  const items = layout(tree, colors, 'currentColor')
+  const glyphs = glyphsIn(items)
+  const waits = pendingFonts(glyphs)
+  position(glyphs)
+  drawSVG(svg, items)
+  // Draw immediately with any available fallback, then refit the same SVG
+  // after the selected faces arrive. A failed load still leaves a usable fit.
+  if (waits.length) Promise.allSettled(waits).then(() => {
+    position(glyphs)
+    svg.replaceChildren()
+    drawSVG(svg, items)
+  })
   return svg
 }
 
@@ -381,6 +434,8 @@ function paint(canvas, items, erasing = false, layers = 1) {
       ctx.translate(x, y)
       ctx.scale(w / 100, h / 100)
       ctx.font = '100px ' + item.font
+      ctx.direction = 'ltr'
+      ctx.textRendering = 'geometricPrecision'
       ctx.fillStyle = erasing ? '#000' : item.fill
       ctx.fillText(item.value, 0, 88)
     }
@@ -391,10 +446,9 @@ function paint(canvas, items, erasing = false, layers = 1) {
 export async function renderIDSCanvas(tree, {size = 1024, colors = []} = {}) {
   if (!Number.isInteger(size) || size < 1 || size > 4096) throw new RangeError('Choose a size from 1 to 4096 pixels.')
   const items = layout(tree, colors, '#111')
-  const text = items => items.map(item => item.content
-    ? text(item.content) + text(item.erase)
-    : item.value || '').join('')
-  await Promise.all([document.fonts.load('100px '+han,text(items)),document.fonts.load('100px '+serif,text(items))])
+  const glyphs = glyphsIn(items)
+  await Promise.all(pendingFonts(glyphs))
+  position(glyphs)
   const canvas = canvasOf(size)
   paint(canvas, items)
   return canvas

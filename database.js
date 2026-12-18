@@ -1,7 +1,7 @@
 import {getResource} from './data/fetch.js'
 import {loadForms,expandForms} from './data/forms.js?v=2'
 import {loadData} from './data/load.js?v=2'
-import {customRow,toRecord} from './catalog.js?v=2'
+import {customRow,toRecord} from './catalog.js?v=4'
 
 const version='unihan-18.0-pua-1.473-zi-1'
 const storeName='ideographs'
@@ -43,6 +43,7 @@ async function shared(){
 }
 export async function loadIndex(){
   let offline=false
+  const variants=getResource(new URL('./data/near-variants.json',import.meta.url)).then(r=>r.json())
   const common=shared().catch(()=>{offline=true;return []})
   let entries=[]
   try{db=await openDatabase();entries=await read()}catch{db=null}
@@ -59,10 +60,14 @@ export async function loadIndex(){
     row.owned=true
     return row
   })
-  return {annotations:entries.filter(x=>x.refKey),source:forms.source,rows:base.concat(expandForms(base,forms),published,local), writable:!!db, offline}
+  return {aliases:await variants,annotations:entries.filter(x=>x.refKey),source:forms.source,rows:base.concat(expandForms(base,forms),published,local), writable:!!db, offline}
 }
-export function saveInformation(refKey,personal){
-  return write(store=>personal?store.put({refKey,personal},'note:'+refKey):store.delete('note:'+refKey))
+export function saveInformation(refKey,personal,previous=[]){
+  return write(store=>{
+    for(const key of previous)store.delete('note:'+key)
+    if(personal)store.put({refKey,personal},'note:'+refKey)
+    else store.delete('note:'+refKey)
+  })
 }
 export function save(row){
   return write(store=>store.put(toRecord(row),row.id))

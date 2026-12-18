@@ -30,7 +30,7 @@ The browser requests the WOFF2 subsets needed for the current text. One
 81 KB subset covers all one- to three-stroke Han characters, the structure
 operators and common components such as 日, 月 and 木. The other 67 subsets
 follow the index's stroke and radical order to keep adjacent pages together.
-All 68 files together take about 24.7 MB. No font service runs at page load.
+All 68 files together take about 24.7 MB. These fonts are served from the repository.
 
 ### Fallback sources
 

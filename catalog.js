@@ -35,7 +35,7 @@ export function customRow(data, published=false){
   const {id,strokes,radical}=data
   if(!Number.isInteger(strokes)||strokes<1||strokes>999)throw Error('Enter 1 to 999 strokes.')
   if(!Number.isInteger(radical)||radical<0||radical>214)throw Error('Select a valid radical.')
-  const image=typeof data.image==='string' && data.image.length<=500000 && /^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(data.image) ? data.image:''
+  const image=typeof data.image==='string' && data.image.length<=2200000 && /^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(data.image) ? data.image:''
   const ids=image&&!data.ids.trim()?'':serializeIDS(parseIDS(data.ids))
   const text = (s,n) => typeof s==='string'?s.trim().slice(0,n):''
   return {char:'', id, strokes, radical, ids, alternatives:[], reading:text(data.pinyin||data.reading,120), definition:text(data.definition,900), notes:text(data.notes,2500), image, published}
@@ -86,19 +86,35 @@ function partsMatcher(query) {
 }
 
 export class Catalog {
-  constructor(rows){
+  constructor(rows,collapsed={}){
+    this.aliases=new Map(Object.entries(collapsed))
     this.map=new Map()
     this.structures=new Map()
     this.related=new Map()
     this.rawForms=new Map()
     this.all=[]
-    for(const row of rows) this.add(row, true)
+    for(const row of rows)if(!row.glyph||!this.aliases.has(row.char))this.add(row,true)
+    for(const row of rows){
+      if(!row.glyph||!this.aliases.has(row.char))continue
+      const target=this.lookup(row.char)
+      if(!target)throw Error('Missing base for '+label(row))
+      ;(target.aliases??=[]).push({label:label(row),sources:row.sources})
+    }
     this.all.sort(sorts.strokes)
+  }
+  lookup(key){
+    return this.map.get(this.aliases.get(key)||key)
   }
   add(row, initial=false){
     row.key=row.zi||row.char||row.id
     if(row.zi){
       if(row.raw!==row.ids)this.rawForms.set(row.raw,row)
+      // GZ-mbaj.0.3 is linked to the Zhuang dictionary entry GZ-mbaj.0.0.
+      if(row.zi==='Z-C523F43'){
+        row.related='𧈢'
+        row.definition='Butterfly'
+        row.zhuang='mbaj'
+      }
       const unified=decisions[row.zi]
       if(unified){
         row.unified=unified
@@ -148,7 +164,7 @@ export class Catalog {
     const resolved=resolveIDS(tree)
     const direct=this.structures.get(serializeIDS(tree)) || []
     let matches
-    if(!resolved.children.length) matches=this.map.has(resolved.value)?[this.map.get(resolved.value)]:[]
+    if(!resolved.children.length) matches=this.lookup(resolved.value)?[this.lookup(resolved.value)]:[]
     else if(resolved.children.some(child=>child.children.length)) matches=nestedMatches(resolved,this.structures)
     else matches=this.structures.get(serializeIDS(resolved)) || []
     return [...new Set([...direct,...matches])]
@@ -156,23 +172,23 @@ export class Catalog {
   search(query){
     const q=query.trim()
     if(!q)return this.all
-    if(this.map.has(q))return [this.map.get(q)]
+    if(this.lookup(q))return [this.lookup(q)]
     if(this.map.has(q.toUpperCase()))return [this.map.get(q.toUpperCase())]
     if(this.rawForms.has(q))return [this.rawForms.get(q)]
     const scalarPair=q.match(/^U\+([0-9a-f]{4,5})\s+U\+(E01[0-9a-f]{2})$/i)
     if(scalarPair){
       const c=String.fromCodePoint(parseInt(scalarPair[1],16),parseInt(scalarPair[2],16))
-      return this.map.has(c)?[this.map.get(c)]:[]
+      return this.lookup(c)?[this.lookup(c)]:[]
     }
     if(/^z-/i.test(q))return this.all.filter(r=>r.zi&&r.zi.startsWith(q.toUpperCase()))
-    const variation=q.match(/^(?:U\+)?([0-9a-f]{4,5})(?:[·:]|[- ]VS)(\d{2,3})$/i)
+    const variation=q.match(/^(?:U\+)?([0-9a-f]{4,5})(?:[·:-]|[- ]VS)(\d{2,3})$/i)
     if(variation){
       const char=String.fromCodePoint(parseInt(variation[1],16),0xe0100+Number(variation[2])-17)
-      return this.map.has(char)?[this.map.get(char)]:[]
+      return this.lookup(char)?[this.lookup(char)]:[]
     }
     if(/^[\w_]+-|\b(?:MJ|CID\+?)\d/i.test(q)&&!/^H-/i.test(q)){
       const target=q.toUpperCase()
-      const matches=this.all.filter(r=>r.sources?.toUpperCase().includes(target))
+      const matches=this.all.filter(r=>r.sources?.toUpperCase().includes(target)||r.aliases?.some(a=>a.sources.toUpperCase().includes(target)))
       if(matches.length)return matches
     }
     const code=q.match(/^(?:(?:u\+|0x|u-)([\da-f]{1,6})|((?=[\da-f]*\d)[\da-f]{4,6}))$/i)
@@ -196,7 +212,7 @@ export class Catalog {
     // Normalize once on the first text search. Pinyin may have two readings.
     this.textIndex ??= this.all.filter(r=>r.reading || r.definition || r.notes || r.personal).map(row=>({
       row, reading:' '+readingKey([row.reading,row.personal?.pinyin].filter(Boolean).join(' ')).replace(/[,;/，、]+/g,' ')+' ',
-      definition:[row.definition,row.notes,row.personal?.meaning,row.personal?.notes].filter(Boolean).join(' ').toLowerCase()
+      definition:[row.definition,row.notes,row.zhuang,row.personal?.meaning,row.personal?.notes].filter(Boolean).join(' ').toLowerCase()
     }))
     const text=q.toLowerCase(), word=' '+readingKey(q)+' '
     return this.textIndex.filter(r=>r.reading.includes(word) || r.definition.includes(text)).map(r=>r.row)

@@ -37,6 +37,14 @@ sequences can have the same shape. See [Unicode Technical Standard
 | U+26BE7 U+E0100 | MJ046446 | [GlyphWiki](https://glyphwiki.org/glyph/u26be7-ue0100.svg) |
 | U+26BE7 U+E0101 | MJ046463 | [GlyphWiki](https://glyphwiki.org/glyph/u26be7-ue0101.svg) |
 
+## Browsing
+
+The catalog shows 9,795 separately drawn variants. The other 19,847 sequences
+resolve to their corresponding shapes as [search aliases](near-variants.md).
+For example, `4E00-17`, `4E00·17` and `U+4E00 U+E0100` open 一.
+References on that entry include its grouped selectors and their registry IDs.
+Copying the displayed entry copies the surviving form.
+
 ## Rendering
 
 The browser downloads a 221 KB compressed registry and retrieves only the

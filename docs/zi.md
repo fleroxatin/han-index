@@ -10,14 +10,16 @@ The index combines the [zi.tools character sets](https://zi.tools/?secondary=cha
 | Component lookup export | 181,269 character and structure keys |
 | Extra descriptions from the lookup export | 52,732 |
 | Combined distinct multi-character descriptions | 130,221 |
-| Entries with a [source image](tiles.md) | 96,919 |
-| Other descriptions rendered by the composer | 33,302 |
+| Entries with a local [source image](tiles.md), including the [supplement](extra-tiles.md) | 117,419 |
+| Entries without a local tile | 12,802 |
 
 Single-character forms already in Unicode use their assigned records. The component picker includes the 171 additional symbols and character components. A dash used as a missing entry is skipped. Registered variation selectors on single ideographs are tracked separately in the [IVD table](ivs.md). The source reference codes of 6,237 JMJ variants are retained there.
 
 The search index uses the full original description as the identity for a zi.tools record. A Z- identifier is a local short digest of this description. It is neither a Unicode code point nor an official zi.tools number. When multiple sets give the same description, one record retains all their set identifiers. The **zi.tools forms** filter offers a second menu to select a set or isolate forms found only in the lookup export.
 
-The original notation is retained for 3,660 descriptions whose drawings need layout or stroke adaptation. Their normalized representation simplifies annotated positioning and strokes as described in the [Bai IDS documentation](https://nightfurysl2001.github.io/bai-ids/). A source image takes precedence in the index. The composer can approximate the structure at larger sizes. Some descriptions do not fully specify a shape.
+The original notation is retained for 3,660 descriptions whose drawings need layout or stroke adaptation. Their normalized representation simplifies annotated positioning and strokes as described in the [Bai IDS documentation](https://nightfurysl2001.github.io/bai-ids/). The display uses the original source glyph. The normalized version supports lookup and stroke estimates. For forms with extended notation, the detail page shows the original expression and omits uncertain component diagrams.
+
+[Z-C523F43](https://fleroxatin.github.io/han-index/?q=Z-C523F43) preserves the Zhuang reading *mbaj* and English meaning “butterfly” from the [source entry](https://zi.tools/zi/⿰%23(◟◜◝◞)%23(◝◞◜◟)). Its GZ-mbaj.0.3 record refers to 𧈢 in GZ-mbaj.0.0.
 
 Stroke estimates sum the available counts of the component leaves, using Unihan and the [component palette](https://zi.tools/api/lookup/difficult_components). Shared strokes, overlaps and cuts can change the actual count. The 123 records without enough information have an unknown count. Source sets do not supply a consistent Kangxi radical for these forms, so an unknown radical sorts last for that count.
 

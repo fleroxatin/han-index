@@ -41,7 +41,11 @@ The two-letter shortcuts are case-insensitive. To draw letters that form a short
 
 The composer arranges glyphs inside a square using the [Unicode ideographic description grammar](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-18/#G28626). The shortcuts follow [zi.tools](https://zi.tools/?secondary=ids). Mixed-script compositions, escapes and the [replacement operator](https://nightfurysl2001.github.io/bai-ids/) extend the Unicode grammar. Sharing a sequence preserves its structure. Creating an entry does not assign a new Unicode code point.
 
-The preview approximates shape and spacing. A type designer may change individual strokes when combining two characters. The renderer keeps their existing outlines and adjusts their size and position. It uses the bundled Han glyphs for ideographs and fits letters and symbols using the device's serif font. Unusual symbols outside the bundled fonts depend on installed font coverage. A PNG preserves the appearance on other devices.
+The catalog looks for an existing entry first. A match such as `LR冫石` displays the finished 㓈 (U+34C8). Component colors apply to new compositions.
+
+For new compositions the preview approximates shape and spacing. A type designer may change individual strokes when combining two characters. The renderer keeps their existing outlines and adjusts their size and position.
+
+The composer measures the visible strokes of each radical, letter or symbol in the selected typeface. Each part fits its own area of the square, including inside nested or mirrored layouts. If the typeface is still loading, the preview adjusts once it arrives. PNG export waits for the selected fonts and uses the same measurements. Unusual symbols outside the bundled fonts depend on installed font coverage. A PNG preserves the appearance on other devices.
 
 Replacement and subtraction search one matching component at a time, starting with explicit parts and then consulting the catalog. If replacement cannot find the part, spell out the base, for example `RP⿰日月月木`. When a stroke group cannot be separated structurally, subtraction approximates it using a cutout. The preview can be inaccurate when the deleted part differs in size or position from its standalone shape.
 

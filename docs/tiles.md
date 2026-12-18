@@ -24,8 +24,8 @@ ends of the index and a duplicate pair, matched the source pixels exactly.
 Call `await loadTiles()` from `tiles/load.js`. Look up an original description
 before normalizing any layout syntax. For example, the entry for `⿱〇一`
 returns the URL for `378.png` and the top-left coordinates 320 and 384.
-Each value is an array `[url, x, y]` in source pixels. The caller can use
-the composition renderer when no tile is available.
+Each value is an array `[url, x, y]` in source pixels. These tiles and the [additional 20,500 images](extra-tiles.md) act as
+fallbacks when higher resolution outlines are unavailable.
 
 The first call loads a gzip-compressed manifest of about 574 kB. The map
 stores URLs so individual sheets can load only as needed. Each sheet is
@@ -43,3 +43,26 @@ original `CJKVIdeographIdsLookupData.lua` and a `cjk-atlases` folder containing
 Both inputs must come from the same export in matching order. The builder
 extracts quoted description lines without executing Lua. Only the repacked
 glyphs and lookup manifest are needed on the website.
+## Full-size images
+
+Existing entries in the grid, record view and composer use the same source.
+The browser looks up the original character or unmodified description at the
+[zi.tools font endpoint](https://zi.tools/api/font/) in batches of up to 64.
+The request omits cookies and the referring URL. Custom records, uploaded
+images, readings, notes and free-text queries are excluded. Private-use
+characters and registered sequences use their matching local typefaces.
+For private-use records missing from the font, the public structure may
+identify an available source outline.
+
+[The bundled subset](../data/zi-outlines.json) contains 119 paths for common
+first screens and samples, including Z-C523F43 and Z-DBE5A1B. A null value
+means the endpoint provided no outline for that character. The browser
+caches additional validated paths separately from the user's own records.
+The server may be unavailable or omit particular glyphs. In that case,
+an encoded form uses a bundled font and a structure uses its source tile
+when one is available. A dash marks a missing image.
+
+Vector outlines are rendered stroke by stroke in a square. The same
+geometry supplies the 1024 × 1024 PNG export and the SVG link in References.
+Font exports use 1024 × 1024 pixels. A tile-only entry retains the 64 × 64
+source resolution. New uploads retain up to 1024 pixels on the longer edge.
